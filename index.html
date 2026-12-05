@@ -13,39 +13,43 @@
     --shadow-sm: 0 4px 14px rgba(0,0,0,.12);
     --serif: "Noto Serif SC","Source Han Serif SC","Songti SC","SimSun",serif;
     --sans: "PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+    --panel-alpha: .64;
+    --panel-solid-alpha: .80;
+    --panel: rgba(var(--panel-rgb), var(--panel-alpha));
+    --panel-solid: rgba(var(--panel-solid-rgb), var(--panel-solid-alpha));
   }
   [data-theme="howl"]{
     --bg: url(assets/theme-howl.jpg?v=2);
     --accent:#ff8a5c; --accent-2:#f6b26b;
-    --panel:rgba(255,252,247,.64); --panel-solid:rgba(255,252,247,.78);
+    --panel-rgb:255,252,247; --panel-solid-rgb:255,252,247;
     --text:#2e2418; --text-muted:#8a7560; --border:rgba(140,100,60,.20);
     --overlay:rgba(255,225,190,.15); --chip:rgba(255,255,255,.55);
   }
   [data-theme="hogwarts"]{
     --bg: url(assets/theme-hogwarts.jpg?v=2);
     --accent:#d4af6a; --accent-2:#8a7bd4;
-    --panel:rgba(30,28,48,.64); --panel-solid:rgba(28,26,46,.80);
+    --panel-rgb:30,28,48; --panel-solid-rgb:28,26,46;
     --text:#ece6d6; --text-muted:#a79ec0; --border:rgba(212,175,106,.28);
     --overlay:rgba(20,16,40,.26); --chip:rgba(255,255,255,.08);
   }
   [data-theme="flowers"]{
     --bg: url(assets/theme-flowers.jpg?v=2);
     --accent:#e879a6; --accent-2:#b388eb;
-    --panel:rgba(255,250,252,.64); --panel-solid:rgba(255,250,252,.80);
+    --panel-rgb:255,250,252; --panel-solid-rgb:255,250,252;
     --text:#3a2330; --text-muted:#9a7a8c; --border:rgba(200,120,160,.22);
     --overlay:rgba(255,215,230,.16); --chip:rgba(255,255,255,.55);
   }
   [data-theme="snow"]{
     --bg: url(assets/theme-snow.jpg?v=2);
     --accent:#7fb3d5; --accent-2:#9ad1c8;
-    --panel:rgba(245,250,255,.64); --panel-solid:rgba(248,252,255,.80);
+    --panel-rgb:245,250,255; --panel-solid-rgb:248,252,255;
     --text:#1f2d3d; --text-muted:#6b7f93; --border:rgba(120,160,200,.25);
     --overlay:rgba(200,225,245,.14); --chip:rgba(255,255,255,.55);
   }
   [data-theme="mountain"]{
     --bg: url(assets/theme-mountain.jpg?v=2);
     --accent:#5eb8a3; --accent-2:#7fb069;
-    --panel:rgba(248,252,250,.64); --panel-solid:rgba(250,253,251,.80);
+    --panel-rgb:248,252,250; --panel-solid-rgb:250,253,251;
     --text:#1e2f2a; --text-muted:#6a8278; --border:rgba(90,150,130,.25);
     --overlay:rgba(200,230,215,.15); --chip:rgba(255,255,255,.55);
   }
@@ -259,6 +263,9 @@
   .style-input-row button{padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--chip);
     color:var(--text);font-size:12px;cursor:pointer;font-family:var(--sans);transition:.15s}
   .style-input-row button:hover{border-color:var(--accent);color:var(--accent)}
+  .range-row{display:flex;align-items:center;gap:10px;margin-top:12px}
+  .range-row input[type=range]{flex:1;height:4px;accent-color:var(--accent);cursor:pointer}
+  .range-scale{display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-top:5px}
   .kb-doc{display:flex;align-items:center;gap:10px;padding:9px;background:var(--chip);border:1px solid var(--border);border-radius:8px;margin-bottom:6px;font-size:12px}
   .kb-doc .ic{width:24px;height:24px;border-radius:6px;background:var(--accent-soft,rgba(0,0,0,.06));display:grid;place-items:center;font-size:12px;color:var(--accent);flex-shrink:0}
   .kb-doc .kb-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -435,6 +442,16 @@
 <div class="drawer" id="drawer">
   <div class="drawer-head"><b>设置</b><button class="icon-btn" id="closeDrawer" style="width:32px;height:32px">✕</button></div>
   <div class="drawer-body">
+    <div class="cfg-group">
+      <h3>界面</h3>
+      <div class="cfg-card">
+        <div class="row"><b>面板透明度</b><span class="badge" id="alphaVal">36%</span></div>
+        <div class="range-row"><input type="range" id="alphaRange" min="0" max="60" step="1" value="36"></div>
+        <div class="range-scale"><span>更实</span><span>更透</span></div>
+        <p style="margin-top:8px">数值越大，壁纸越明显；设置会自动保存。</p>
+      </div>
+    </div>
+
     <div class="cfg-group">
       <h3>模型配置</h3>
       <div class="cfg-card">
@@ -614,6 +631,30 @@ function closeDrawer(){ drawer.classList.remove('open'); mask.classList.remove('
 document.getElementById('settingsBtn').onclick = openDrawer;
 document.getElementById('closeDrawer').onclick = closeDrawer;
 mask.onclick = closeDrawer;
+
+/* 面板透明度调节 */
+const alphaRange = document.getElementById('alphaRange');
+const alphaVal = document.getElementById('alphaVal');
+function applyPanelAlpha(t){
+  const v = Math.max(0, Math.min(60, Number(t) || 0));
+  const panel = 1 - v / 100;
+  const solid = Math.min(1, panel + 0.16);
+  const root = document.documentElement;
+  root.style.setProperty('--panel-alpha', panel.toFixed(2));
+  root.style.setProperty('--panel-solid-alpha', solid.toFixed(2));
+  alphaVal.textContent = v + '%';
+  alphaRange.value = v;
+}
+alphaRange.addEventListener('input', ()=>{
+  applyPanelAlpha(alphaRange.value);
+  try{ localStorage.setItem('moxu-transparency', alphaRange.value); }catch(e){}
+});
+let savedAlpha = 36;
+try{
+  const saved = localStorage.getItem('moxu-transparency');
+  if(saved !== null && !isNaN(+saved)) savedAlpha = +saved;
+}catch(e){}
+applyPanelAlpha(savedAlpha);
 
 /* 写作风格：可选可不选，可自定义 */
 const styleTags = document.getElementById('styleTags');
