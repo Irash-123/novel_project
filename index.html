@@ -15,6 +15,9 @@
     --sans: "PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
     --panel-alpha: .64;
     --panel-solid-alpha: .80;
+    --sidebar-alpha: .64;
+    --reader-alpha: .80;
+    --chat-alpha: .64;
     --panel: rgba(var(--panel-rgb), var(--panel-alpha));
     --panel-solid: rgba(var(--panel-solid-rgb), var(--panel-solid-alpha));
   }
@@ -93,11 +96,11 @@
 
   /* ============ 工作区三栏 ============ */
   .workspace{position:relative;z-index:3;display:flex;height:calc(100vh - 58px);gap:12px;padding:12px}
-  .sidebar{width:270px;flex-shrink:0;background:var(--panel);backdrop-filter:blur(18px);border:1px solid var(--border);
+  .sidebar{width:270px;flex-shrink:0;background:rgba(var(--panel-rgb),var(--sidebar-alpha));backdrop-filter:blur(18px);border:1px solid var(--border);
     border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-sm)}
-  .reader{flex:1;min-width:0;background:var(--panel-solid);backdrop-filter:blur(20px);border:1px solid var(--border);
+  .reader{flex:1;min-width:0;background:rgba(var(--panel-solid-rgb),var(--reader-alpha));backdrop-filter:blur(20px);border:1px solid var(--border);
     border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-sm)}
-  .chat{width:380px;flex-shrink:0;background:var(--panel);backdrop-filter:blur(18px);border:1px solid var(--border);
+  .chat{width:380px;flex-shrink:0;background:rgba(var(--panel-rgb),var(--chat-alpha));backdrop-filter:blur(18px);border:1px solid var(--border);
     border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-sm)}
 
   /* ============ 左栏 ============ */
@@ -176,7 +179,7 @@
   @keyframes blink{0%,60%,100%{opacity:.3}30%{opacity:1}}
 
   /* 引用块 */
-  .chat-input-zone{position:relative;border-top:1px solid var(--border);padding:10px 12px 12px;background:var(--panel-solid)}
+  .chat-input-zone{position:relative;border-top:1px solid var(--border);padding:10px 12px 12px;background:rgba(var(--panel-solid-rgb),var(--chat-alpha))}
   .ref-block{background:var(--chip);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;
     padding:8px 10px;margin-bottom:8px;font-size:12px;line-height:1.55;color:var(--text-muted);font-family:var(--serif)}
   .ref-main{display:flex;gap:8px;align-items:flex-start}
@@ -263,9 +266,10 @@
   .style-input-row button{padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--chip);
     color:var(--text);font-size:12px;cursor:pointer;font-family:var(--sans);transition:.15s}
   .style-input-row button:hover{border-color:var(--accent);color:var(--accent)}
-  .range-row{display:flex;align-items:center;gap:10px;margin-top:12px}
+  .range-row{display:flex;align-items:center;gap:10px;margin-top:8px}
   .range-row input[type=range]{flex:1;height:4px;accent-color:var(--accent);cursor:pointer}
-  .range-scale{display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-top:5px}
+  .range-scale{display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-top:8px}
+  .alpha-item + .alpha-item{margin-top:14px;padding-top:12px;border-top:1px dashed var(--border)}
   .kb-doc{display:flex;align-items:center;gap:10px;padding:9px;background:var(--chip);border:1px solid var(--border);border-radius:8px;margin-bottom:6px;font-size:12px}
   .kb-doc .ic{width:24px;height:24px;border-radius:6px;background:var(--accent-soft,rgba(0,0,0,.06));display:grid;place-items:center;font-size:12px;color:var(--accent);flex-shrink:0}
   .kb-doc .kb-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -443,12 +447,22 @@
   <div class="drawer-head"><b>设置</b><button class="icon-btn" id="closeDrawer" style="width:32px;height:32px">✕</button></div>
   <div class="drawer-body">
     <div class="cfg-group">
-      <h3>界面</h3>
+      <h3>界面 · 分区透明度</h3>
       <div class="cfg-card">
-        <div class="row"><b>面板透明度</b><span class="badge" id="alphaVal">36%</span></div>
-        <div class="range-row"><input type="range" id="alphaRange" min="0" max="100" step="1" value="36"></div>
+        <div class="alpha-item">
+          <div class="row"><b>左侧栏</b><span class="badge" id="alphaSideVal">36%</span></div>
+          <div class="range-row"><input type="range" id="alphaSide" min="0" max="100" step="1" value="36"></div>
+        </div>
+        <div class="alpha-item">
+          <div class="row"><b>中间阅读区</b><span class="badge" id="alphaReaderVal">20%</span></div>
+          <div class="range-row"><input type="range" id="alphaReader" min="0" max="100" step="1" value="20"></div>
+        </div>
+        <div class="alpha-item">
+          <div class="row"><b>右侧对话区</b><span class="badge" id="alphaChatVal">36%</span></div>
+          <div class="range-row"><input type="range" id="alphaChat" min="0" max="100" step="1" value="36"></div>
+        </div>
         <div class="range-scale"><span>更实</span><span>全透</span></div>
-        <p style="margin-top:8px">数值越大，壁纸越明显；过高可能影响文字可读性，设置会自动保存。</p>
+        <p style="margin-top:8px">三个区域可分别调整，数值越大壁纸越明显；设置会自动保存。</p>
       </div>
     </div>
 
@@ -632,29 +646,30 @@ document.getElementById('settingsBtn').onclick = openDrawer;
 document.getElementById('closeDrawer').onclick = closeDrawer;
 mask.onclick = closeDrawer;
 
-/* 面板透明度调节 */
-const alphaRange = document.getElementById('alphaRange');
-const alphaVal = document.getElementById('alphaVal');
-function applyPanelAlpha(t){
-  const v = Math.max(0, Math.min(100, Number(t) || 0));
-  const panel = 1 - v / 100;
-  const solid = Math.min(1, panel + 0.16);
-  const root = document.documentElement;
-  root.style.setProperty('--panel-alpha', panel.toFixed(2));
-  root.style.setProperty('--panel-solid-alpha', solid.toFixed(2));
-  alphaVal.textContent = v + '%';
-  alphaRange.value = v;
+/* 分区透明度调节 */
+function bindAlphaRange(rangeId, valId, cssVar, defaultVal, storageKey){
+  const range = document.getElementById(rangeId);
+  const val = document.getElementById(valId);
+  function apply(t){
+    const v = Math.max(0, Math.min(100, Number(t) || 0));
+    document.documentElement.style.setProperty(cssVar, (1 - v / 100).toFixed(2));
+    val.textContent = v + '%';
+    range.value = v;
+  }
+  range.addEventListener('input', ()=>{
+    apply(range.value);
+    try{ localStorage.setItem(storageKey, range.value); }catch(e){}
+  });
+  let saved = defaultVal;
+  try{
+    const s = localStorage.getItem(storageKey);
+    if(s !== null && !isNaN(+s)) saved = +s;
+  }catch(e){}
+  apply(saved);
 }
-alphaRange.addEventListener('input', ()=>{
-  applyPanelAlpha(alphaRange.value);
-  try{ localStorage.setItem('moxu-transparency', alphaRange.value); }catch(e){}
-});
-let savedAlpha = 36;
-try{
-  const saved = localStorage.getItem('moxu-transparency');
-  if(saved !== null && !isNaN(+saved)) savedAlpha = +saved;
-}catch(e){}
-applyPanelAlpha(savedAlpha);
+bindAlphaRange('alphaSide', 'alphaSideVal', '--sidebar-alpha', 36, 'moxu-alpha-side');
+bindAlphaRange('alphaReader', 'alphaReaderVal', '--reader-alpha', 20, 'moxu-alpha-reader');
+bindAlphaRange('alphaChat', 'alphaChatVal', '--chat-alpha', 36, 'moxu-alpha-chat');
 
 /* 写作风格：可选可不选，可自定义 */
 const styleTags = document.getElementById('styleTags');
