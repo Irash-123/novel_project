@@ -939,9 +939,17 @@ function buildKbChunks(doc){
   return chunks;
 }
 function tokenize(q){
-  const out = [];
-  String(q||'').toLowerCase().split(/[\s,，。、；;：:!?！？""''“”‘’（）()\[\]【】《》\-—…·]+/).filter(Boolean).forEach(t=> out.push(t));
-  return out;
+  // 特征 = 整词 + 每个 CJK 连续段的二元组（滑窗）。
+  // 整词用于英文/数字/精确短语的子串匹配；CJK 二元组让「林晚是谁」这类无空格问句
+  // 也能命中 KB 中的「林晚」。去重避免同一特征重复计分。
+  const set = new Set();
+  const raw = String(q||'').toLowerCase().split(/[\s,，。、；;：:!?！？""''“”‘’（）()\[\]【】《》\-—…·]+/).filter(Boolean);
+  raw.forEach(t=>{
+    set.add(t);
+    const runs = t.match(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g) || [];
+    runs.forEach(run=>{ for(let i=0; i+2 <= run.length; i++) set.add(run.slice(i, i+2)); });
+  });
+  return [...set];
 }
 function searchKb(query, topN){
   topN = topN || 3;
