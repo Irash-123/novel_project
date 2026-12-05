@@ -153,7 +153,9 @@
   .outline-item .oi-body{flex:1}
   .outline-item .oi-body b{font-size:14px;display:block;margin-bottom:4px;font-family:var(--sans)}
   .outline-item .oi-body p{font-size:13px;color:var(--text-muted);line-height:1.6;font-family:var(--sans)}
-  .outline-item .oi-act{font-size:11px;color:var(--accent);white-space:nowrap;padding-top:4px;font-family:var(--sans)}
+  .outline-item .oi-act{font-size:11px;color:var(--accent);white-space:nowrap;padding:4px 9px;border:1px solid var(--accent);
+    border-radius:6px;font-family:var(--sans);cursor:pointer;transition:.15s}
+  .outline-item .oi-act:hover{background:var(--accent);color:#fff}
   .empty-hint{color:var(--text-muted);font-size:13px;text-align:center;padding:60px 20px;font-family:var(--sans);line-height:1.8}
 
   /* ============ 右栏 聊天 ============ */
@@ -1274,23 +1276,59 @@ function renderOutline(book){
   }
   readerBody.innerHTML = `<div class="outline-view">
     <h2 style="font-family:var(--sans);font-size:20px;margin-bottom:6px">《${esc(book.title)}》章纲</h2>
-    <div style="color:var(--text-muted);font-size:12px;margin-bottom:20px;font-family:var(--sans)">当前第 ${currentChapter ? cnNum(currentChapter) : '-'} 章 · 点击条目生成对应正文</div>
+    <div style="color:var(--text-muted);font-size:12px;margin-bottom:20px;font-family:var(--sans)">当前第 ${currentChapter ? cnNum(currentChapter) : '-'} 章 · 点击条目查看正文，点击「生成正文」自动生成初稿</div>
     ${book.outline.map(o=>`
       <div class="outline-item ${o.n===currentChapter?'active':''}" data-gen="${o.n}">
         <div class="num">${o.n}</div>
         <div class="oi-body"><b>${esc(o.title)}</b><p>${esc(o.desc)}</p></div>
-        <div class="oi-act">✦ 生成正文</div>
+        <div class="oi-act">${book.chapters[o.n] ? '查看正文' : '✦ 生成正文'}</div>
       </div>`).join('')}
   </div>`;
   readerBody.querySelectorAll('.outline-item').forEach(el=>{
+    const n = +el.dataset.gen;
     el.onclick = ()=>{
-      const n = +el.dataset.gen;
       goChapter(n);
       showToast(`已跳转到第 ${n} 章`);
+    };
+    const act = el.querySelector('.oi-act');
+    act.onclick = (e)=>{
+      e.stopPropagation();
+      if(book.chapters[n]){
+        goChapter(n);
+        showToast('本章已有正文');
+      } else {
+        generateChapter(n);
+      }
     };
   });
   const activeItem = readerBody.querySelector('.outline-item.active');
   if(activeItem) activeItem.scrollIntoView({block:'nearest'});
+}
+
+/* 根据章纲模拟生成章节初稿 */
+function generateChapter(n){
+  const book = getBook();
+  const o = book.outline.find(x=>x.n===n);
+  if(!o) return;
+  if(book.chapters[n]){
+    goChapter(n);
+    showToast('本章已有正文');
+    return;
+  }
+  const styleText = selectedStyle ? `「${selectedStyle}」` : '默认';
+  book.chapters[n] = {
+    title:`第${cnNum(n)}章 · ${o.title}`,
+    meta:`模拟初稿 · ${nowLabel()}`,
+    body:[
+      o.desc,
+      `天光一点点移过桌沿，空气里浮着尚未落定的尘埃。${o.title}的故事，就在这样的停顿里继续向前。`,
+      `有人先开了口，声音很轻，却让接下来的每一步都有了方向。`,
+      `（模拟生成初稿，当前文风：${styleText}；可在右侧对话中继续润色或扩写。）`
+    ]
+  };
+  o.status = '草稿';
+  goChapter(n);
+  showToast(`已生成第 ${n} 章初稿`);
 }
 
 function renderChapter(book){
