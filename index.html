@@ -17,37 +17,37 @@
   [data-theme="howl"]{
     --bg: url(assets/theme-howl.jpg?v=2);
     --accent:#ff8a5c; --accent-2:#f6b26b;
-    --panel:rgba(255,252,247,.82); --panel-solid:rgba(255,252,247,.94);
+    --panel:rgba(255,252,247,.64); --panel-solid:rgba(255,252,247,.78);
     --text:#2e2418; --text-muted:#8a7560; --border:rgba(140,100,60,.20);
-    --overlay:rgba(255,225,190,.30); --chip:rgba(255,255,255,.55);
+    --overlay:rgba(255,225,190,.15); --chip:rgba(255,255,255,.55);
   }
   [data-theme="hogwarts"]{
     --bg: url(assets/theme-hogwarts.jpg?v=2);
     --accent:#d4af6a; --accent-2:#8a7bd4;
-    --panel:rgba(30,28,48,.82); --panel-solid:rgba(28,26,46,.94);
+    --panel:rgba(30,28,48,.64); --panel-solid:rgba(28,26,46,.80);
     --text:#ece6d6; --text-muted:#a79ec0; --border:rgba(212,175,106,.28);
-    --overlay:rgba(20,16,40,.45); --chip:rgba(255,255,255,.08);
+    --overlay:rgba(20,16,40,.26); --chip:rgba(255,255,255,.08);
   }
   [data-theme="flowers"]{
     --bg: url(assets/theme-flowers.jpg?v=2);
     --accent:#e879a6; --accent-2:#b388eb;
-    --panel:rgba(255,250,252,.84); --panel-solid:rgba(255,250,252,.95);
+    --panel:rgba(255,250,252,.64); --panel-solid:rgba(255,250,252,.80);
     --text:#3a2330; --text-muted:#9a7a8c; --border:rgba(200,120,160,.22);
-    --overlay:rgba(255,215,230,.32); --chip:rgba(255,255,255,.55);
+    --overlay:rgba(255,215,230,.16); --chip:rgba(255,255,255,.55);
   }
   [data-theme="snow"]{
     --bg: url(assets/theme-snow.jpg?v=2);
     --accent:#7fb3d5; --accent-2:#9ad1c8;
-    --panel:rgba(245,250,255,.84); --panel-solid:rgba(248,252,255,.95);
+    --panel:rgba(245,250,255,.64); --panel-solid:rgba(248,252,255,.80);
     --text:#1f2d3d; --text-muted:#6b7f93; --border:rgba(120,160,200,.25);
-    --overlay:rgba(200,225,245,.28); --chip:rgba(255,255,255,.55);
+    --overlay:rgba(200,225,245,.14); --chip:rgba(255,255,255,.55);
   }
   [data-theme="mountain"]{
     --bg: url(assets/theme-mountain.jpg?v=2);
     --accent:#5eb8a3; --accent-2:#7fb069;
-    --panel:rgba(248,252,250,.84); --panel-solid:rgba(250,253,251,.95);
+    --panel:rgba(248,252,250,.64); --panel-solid:rgba(250,253,251,.80);
     --text:#1e2f2a; --text-muted:#6a8278; --border:rgba(90,150,130,.25);
-    --overlay:rgba(200,230,215,.30); --chip:rgba(255,255,255,.55);
+    --overlay:rgba(200,230,215,.15); --chip:rgba(255,255,255,.55);
   }
 
   *{box-sizing:border-box;margin:0;padding:0}
@@ -56,7 +56,7 @@
 
   /* ============ 背景壁纸 ============ */
   .bg-layer{position:fixed;inset:0;background-image:var(--bg);background-size:cover;background-position:center;transition:background-image .6s ease;z-index:0}
-  .bg-overlay{position:fixed;inset:0;background:var(--overlay);transition:background .6s ease;z-index:1;backdrop-filter:blur(1px)}
+  .bg-overlay{position:fixed;inset:0;background:var(--overlay);transition:background .6s ease;z-index:1}
 
   /* ============ 顶部栏 ============ */
   .topbar{position:relative;z-index:5;height:58px;display:flex;align-items:center;gap:18px;padding:0 20px;
