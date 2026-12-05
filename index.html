@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="howl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>墨叙 · 聊天式小说创作</title>
+<style>
+  /* ============ 主题变量 ============ */
+  :root{
+    --radius: 14px;
+    --radius-sm: 9px;
+    --shadow: 0 10px 40px rgba(0,0,0,.18);
+    --shadow-sm: 0 4px 14px rgba(0,0,0,.12);
+    --serif: "Noto Serif SC","Source Han Serif SC","Songti SC","SimSun",serif;
+    --sans: "PingFang SC","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+  }
+  [data-theme="howl"]{
+    --bg: url(assets/theme-howl.jpg?v=2);
+    --accent:#ff8a5c; --accent-2:#f6b26b;
+    --panel:rgba(255,252,247,.82); --panel-solid:rgba(255,252,247,.94);
+    --text:#2e2418; --text-muted:#8a7560; --border:rgba(140,100,60,.20);
+    --overlay:rgba(255,225,190,.30); --chip:rgba(255,255,255,.55);
+  }
+  [data-theme="hogwarts"]{
+    --bg: url(assets/theme-hogwarts.jpg?v=2);
+    --accent:#d4af6a; --accent-2:#8a7bd4;
+    --panel:rgba(30,28,48,.82); --panel-solid:rgba(28,26,46,.94);
+    --text:#ece6d6; --text-muted:#a79ec0; --border:rgba(212,175,106,.28);
+    --overlay:rgba(20,16,40,.45); --chip:rgba(255,255,255,.08);
+  }
+  [data-theme="flowers"]{
+    --bg: url(assets/theme-flowers.jpg?v=2);
+    --accent:#e879a6; --accent-2:#b388eb;
+    --panel:rgba(255,250,252,.84); --panel-solid:rgba(255,250,252,.95);
+    --text:#3a2330; --text-muted:#9a7a8c; --border:rgba(200,120,160,.22);
+    --overlay:rgba(255,215,230,.32); --chip:rgba(255,255,255,.55);
+  }
+  [data-theme="snow"]{
+    --bg: url(assets/theme-snow.jpg?v=2);
+    --accent:#7fb3d5; --accent-2:#9ad1c8;
+    --panel:rgba(245,250,255,.84); --panel-solid:rgba(248,252,255,.95);
+    --text:#1f2d3d; --text-muted:#6b7f93; --border:rgba(120,160,200,.25);
+    --overlay:rgba(200,225,245,.28); --chip:rgba(255,255,255,.55);
+  }
+  [data-theme="mountain"]{
+    --bg: url(assets/theme-mountain.jpg?v=2);
+    --accent:#5eb8a3; --accent-2:#7fb069;
+    --panel:rgba(248,252,250,.84); --panel-solid:rgba(250,253,251,.95);
+    --text:#1e2f2a; --text-muted:#6a8278; --border:rgba(90,150,130,.25);
+    --overlay:rgba(200,230,215,.30); --chip:rgba(255,255,255,.55);
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;font-family:var(--sans);color:var(--text);overflow:hidden}
+  body{position:relative;background:#111}
+
+  /* ============ 背景壁纸 ============ */
+  .bg-layer{position:fixed;inset:0;background-image:var(--bg);background-size:cover;background-position:center;transition:background-image .6s ease;z-index:0}
+  .bg-overlay{position:fixed;inset:0;background:var(--overlay);transition:background .6s ease;z-index:1;backdrop-filter:blur(1px)}
+
+  /* ============ 顶部栏 ============ */
+  .topbar{position:relative;z-index:5;height:58px;display:flex;align-items:center;gap:18px;padding:0 20px;
+    background:var(--panel);backdrop-filter:blur(18px);border-bottom:1px solid var(--border)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:1px}
+  .brand .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:grid;place-items:center;color:#fff;font-size:15px;box-shadow:var(--shadow-sm)}
+  .book-title{font-size:15px;color:var(--text-muted);display:flex;align-items:center;gap:8px}
+  .book-title b{color:var(--text);font-weight:600}
+  .spacer{flex:1}
+  .theme-switch{position:relative}
+  .theme-btn{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:var(--chip);
+    border:1px solid var(--border);cursor:pointer;color:var(--text);font-size:13px;transition:.2s}
+  .theme-btn:hover{transform:translateY(-1px);box-shadow:var(--shadow-sm)}
+  .theme-btn .dot{width:18px;height:18px;border-radius:50%;background-size:cover;background-position:center;border:1.5px solid var(--border)}
+  .theme-menu{position:absolute;top:48px;right:0;width:250px;background:var(--panel-solid);border:1px solid var(--border);
+    border-radius:var(--radius);box-shadow:var(--shadow);padding:8px;display:none;z-index:50;backdrop-filter:blur(18px)}
+  .theme-menu.open{display:block;animation:pop .18s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+  .theme-opt{display:flex;align-items:center;gap:12px;padding:9px;border-radius:var(--radius-sm);cursor:pointer;transition:.15s}
+  .theme-opt:hover{background:var(--accent-soft,rgba(0,0,0,.05))}
+  .theme-opt.active{background:var(--accent-soft,rgba(0,0,0,.05))}
+  .theme-opt .thumb{width:54px;height:32px;border-radius:7px;background-size:cover;background-position:center;border:1px solid var(--border);flex-shrink:0}
+  .theme-opt .meta{display:flex;flex-direction:column}
+  .theme-opt .meta b{font-size:13px;font-weight:600}
+  .theme-opt .meta span{font-size:11px;color:var(--text-muted)}
+  .icon-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:var(--chip);
+    color:var(--text);cursor:pointer;display:grid;place-items:center;font-size:16px;transition:.2s}
+  .icon-btn:hover{transform:translateY(-1px);box-shadow:var(--shadow-sm)}
+
+  /* ============ 工作区三栏 ============ */
+  .workspace{position:relative;z-index:3;display:flex;height:calc(100vh - 58px);gap:12px;padding:12px}
+  .sidebar{width:270px;flex-shrink:0;background:var(--panel);backdrop-filter:blur(18px);border:1px solid var(--border);
+    border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-sm)}
+  .reader{flex:1;min-width:0;background:var(--panel-solid);backdrop-filter:blur(20px);border:1px solid var(--border);
+    border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-sm)}
+  .chat{width:380px;flex-shrink:0;background:var(--panel);backdrop-filter:blur(18px);border:1px solid var(--border);
+    border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-sm)}
+
+  /* ============ 左栏 ============ */
+  .side-head{padding:14px 14px 8px;font-size:12px;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+  .side-head .head-add{width:26px;height:26px;font-size:14px}
+  .new-book-row{display:none;gap:6px;padding:0 12px 10px}
+  .new-book-row.show{display:flex}
+  .new-book-row input{flex:1;min-width:0;padding:7px 9px;border:1px solid var(--border);border-radius:7px;
+    background:var(--panel-solid);color:var(--text);font-size:12px;outline:none;font-family:var(--sans)}
+  .new-book-row input:focus{border-color:var(--accent)}
+  .new-book-row button{padding:0 10px;border-radius:7px;border:none;background:var(--accent);color:#fff;font-size:12px;cursor:pointer;font-family:var(--sans)}
+  .book-list{padding:0 8px 8px;overflow-y:auto}
+  .book-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:var(--radius-sm);cursor:pointer;transition:.15s}
+  .book-item:hover{background:var(--accent-soft,rgba(0,0,0,.05))}
+  .book-item.active{background:var(--accent-soft,rgba(0,0,0,.05));box-shadow:inset 0 0 0 1px var(--border)}
+  .book-cover{width:34px;height:44px;border-radius:6px;background:linear-gradient(135deg,var(--accent),var(--accent-2));flex-shrink:0;box-shadow:var(--shadow-sm)}
+  .book-item .info{min-width:0}
+  .book-item .info b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .book-item .info span{font-size:11px;color:var(--text-muted)}
+  .divider{height:1px;background:var(--border);margin:8px 12px}
+  .tree{padding:0 8px 8px;overflow-y:auto;flex:1}
+  .tree-label{font-size:11px;color:var(--text-muted);padding:8px 6px 4px;letter-spacing:.5px}
+  .tree-node{display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:8px;cursor:pointer;font-size:13px;transition:.12s;margin-bottom:2px}
+  .tree-node:hover{background:var(--accent-soft,rgba(0,0,0,.04))}
+  .tree-node.active{background:var(--accent-soft,rgba(0,0,0,.06));color:var(--accent);font-weight:600}
+  .tree-node .tag{margin-left:auto;font-size:10px;padding:1px 6px;border-radius:5px;background:var(--chip);color:var(--text-muted)}
+  .tree-node .tag.done{color:var(--accent)}
+  .tree-children{margin-left:14px;border-left:1px dashed var(--border);padding-left:6px}
+
+  /* ============ 中栏 阅读区 ============ */
+  .reader-tabs{display:flex;gap:4px;padding:10px 14px 0;border-bottom:1px solid var(--border)}
+  .tab{padding:8px 16px;font-size:13px;color:var(--text-muted);cursor:pointer;border-radius:8px 8px 0 0;border-bottom:2px solid transparent;transition:.15s}
+  .tab.active{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+  .reader-body{flex:1;overflow-y:auto;padding:40px 56px 80px}
+  .reader-content{max-width:720px;margin:0 auto;font-family:var(--serif);font-size:17px;line-height:2;color:var(--text)}
+  .reader-content h2{font-family:var(--sans);font-size:22px;font-weight:700;margin-bottom:6px}
+  .reader-content .chapter-meta{font-size:12px;color:var(--text-muted);margin-bottom:28px;font-family:var(--sans)}
+  .reader-content p{margin-bottom:1.1em;text-align:justify}
+  .reader-content .quote-inline{background:var(--accent-soft);border-left:3px solid var(--accent);padding:2px 8px;border-radius:4px}
+  /* 章纲视图 */
+  .outline-view{max-width:720px;margin:0 auto}
+  .outline-item{display:flex;gap:12px;padding:14px;background:var(--chip);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:10px;align-items:flex-start;cursor:pointer;transition:.15s}
+  .outline-item:hover{transform:translateX(3px);border-color:var(--accent)}
+  .outline-item.active{border-color:var(--accent);background:var(--accent-soft,rgba(0,0,0,.06));box-shadow:inset 0 0 0 1px var(--accent)}
+  .outline-item .num{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;flex-shrink:0}
+  .outline-item .oi-body{flex:1}
+  .outline-item .oi-body b{font-size:14px;display:block;margin-bottom:4px;font-family:var(--sans)}
+  .outline-item .oi-body p{font-size:13px;color:var(--text-muted);line-height:1.6;font-family:var(--sans)}
+  .outline-item .oi-act{font-size:11px;color:var(--accent);white-space:nowrap;padding-top:4px;font-family:var(--sans)}
+  .empty-hint{color:var(--text-muted);font-size:13px;text-align:center;padding:60px 20px;font-family:var(--sans);line-height:1.8}
+
+  /* ============ 右栏 聊天 ============ */
+  .chat-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+  .chat-head .avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:grid;place-items:center;color:#fff;font-size:14px}
+  .chat-head b{font-size:14px}
+  .chat-head span{font-size:11px;color:var(--text-muted)}
+  .chat-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+  .msg{display:flex;flex-direction:column;gap:6px;max-width:92%}
+  .msg.user{align-self:flex-end;align-items:flex-end}
+  .msg.ai{align-self:flex-start;align-items:flex-start}
+  .msg .bubble{padding:10px 13px;border-radius:12px;font-size:13.5px;line-height:1.65;font-family:var(--serif);white-space:pre-wrap;word-break:break-word}
+  .msg.user .bubble{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;border-bottom-right-radius:4px}
+  .msg.ai .bubble{background:var(--panel-solid);border:1px solid var(--border);border-bottom-left-radius:4px}
+  .msg .role{font-size:10px;color:var(--text-muted);padding:0 4px}
+  .msg .actions{display:flex;gap:6px;flex-wrap:wrap}
+  .msg .msg-quote{font-size:11px;opacity:.78;border-left:2px solid currentColor;padding-left:6px;margin-bottom:4px;font-family:var(--serif)}
+  .msg .msg-attach{font-size:11px;opacity:.82;margin-bottom:4px;font-family:var(--sans)}
+  .mini-btn{font-size:11px;padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:var(--chip);color:var(--text);cursor:pointer;transition:.15s;font-family:var(--sans)}
+  .mini-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .mini-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .mini-btn.primary:hover{filter:brightness(1.08)}
+  .typing{display:flex;gap:4px;padding:12px 14px}
+  .typing span{width:7px;height:7px;border-radius:50%;background:var(--text-muted);animation:blink 1.2s infinite}
+  .typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,60%,100%{opacity:.3}30%{opacity:1}}
+
+  /* 引用块 */
+  .chat-input-zone{position:relative;border-top:1px solid var(--border);padding:10px 12px 12px;background:var(--panel-solid)}
+  .ref-block{background:var(--chip);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;
+    padding:8px 10px;margin-bottom:8px;font-size:12px;line-height:1.55;color:var(--text-muted);font-family:var(--serif)}
+  .ref-main{display:flex;gap:8px;align-items:flex-start}
+  .ref-block .ref-label{font-size:10px;color:var(--accent);font-weight:700;font-family:var(--sans);flex-shrink:0;padding-top:1px}
+  .ref-block .ref-text{max-height:72px;overflow:auto;word-break:break-word}
+  .ref-block .ref-close{margin-left:auto;cursor:pointer;color:var(--text-muted);font-size:14px;line-height:1;flex-shrink:0}
+  .ref-block .ref-close:hover{color:var(--accent)}
+  .ref-kb-toggle{display:flex;align-items:center;gap:6px;margin-top:7px;padding-top:6px;border-top:1px dashed var(--border);
+    font-size:11px;font-family:var(--sans);color:var(--text-muted);cursor:pointer;user-select:none}
+  .ref-kb-toggle input{accent-color:var(--accent);cursor:pointer}
+  .attach-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .attach-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:7px;background:var(--chip);
+    border:1px solid var(--border);font-size:11px;color:var(--text);font-family:var(--sans);max-width:100%}
+  .attach-chip .attach-x{cursor:pointer;color:var(--text-muted);font-weight:400;padding:0 1px}
+  .attach-chip .attach-x:hover{color:var(--accent)}
+  .chat-input-row{display:flex;gap:8px;align-items:flex-end}
+  .add-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--chip);color:var(--text);
+    cursor:pointer;font-size:20px;line-height:1;display:grid;place-items:center;flex-shrink:0;transition:.15s;font-family:var(--sans)}
+  .add-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .chat-input{flex:1;resize:none;border:1px solid var(--border);background:var(--panel-solid);color:var(--text);border-radius:10px;
+    padding:9px 12px;font-size:13px;font-family:var(--sans);outline:none;line-height:1.5;max-height:120px;transition:.15s}
+  .chat-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft,rgba(0,0,0,.05))}
+  .send-btn{width:38px;height:38px;border-radius:10px;border:none;background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:#fff;cursor:pointer;font-size:16px;display:grid;place-items:center;transition:.15s;flex-shrink:0}
+  .send-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  .send-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
+  /* 对话里的添加菜单 / 选择器 */
+  .add-menu,.picker-menu{position:absolute;left:12px;bottom:62px;background:var(--panel-solid);border:1px solid var(--border);
+    border-radius:10px;box-shadow:var(--shadow);padding:6px;display:none;z-index:30;min-width:176px;backdrop-filter:blur(18px)}
+  .add-menu.open,.picker-menu.open{display:block;animation:pop .15s ease}
+  .add-menu button{display:flex;width:100%;align-items:center;gap:8px;padding:9px 10px;border:none;background:transparent;
+    color:var(--text);font-size:12.5px;border-radius:7px;cursor:pointer;text-align:left;font-family:var(--sans)}
+  .add-menu button:hover{background:var(--accent-soft,rgba(0,0,0,.05))}
+  .picker-title{font-size:11px;color:var(--text-muted);padding:6px 8px;letter-spacing:.5px;font-family:var(--sans)}
+  .picker-item{display:block;width:100%;text-align:left;padding:8px 10px;border:none;background:transparent;color:var(--text);
+    font-size:12.5px;border-radius:7px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--sans)}
+  .picker-item:hover{background:var(--accent-soft,rgba(0,0,0,.05))}
+
+  /* ============ 选中浮层 ============ */
+  .selection-pop{position:fixed;z-index:100;display:none;background:var(--text);color:var(--panel-solid);
+    padding:7px 14px;border-radius:999px;font-size:12.5px;cursor:pointer;box-shadow:var(--shadow);font-family:var(--sans);
+    white-space:nowrap;transition:transform .12s}
+  .selection-pop:hover{transform:translateY(-1px) scale(1.03)}
+  .selection-pop.show{display:block;animation:pop .14s ease}
+
+  /* ============ 替换提示 toast ============ */
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--panel-solid);
+    padding:10px 20px;border-radius:999px;font-size:13px;box-shadow:var(--shadow);opacity:0;transition:.3s;z-index:200;font-family:var(--sans)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ============ 设置抽屉 ============ */
+  .drawer-mask{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:90;display:none;backdrop-filter:blur(2px)}
+  .drawer-mask.open{display:block}
+  .drawer{position:fixed;top:0;right:0;height:100vh;width:420px;max-width:92vw;background:var(--panel-solid);z-index:91;
+    transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);box-shadow:-10px 0 40px rgba(0,0,0,.25);
+    display:flex;flex-direction:column;backdrop-filter:blur(20px)}
+  .drawer.open{transform:translateX(0)}
+  .drawer-head{padding:18px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .drawer-head b{font-size:16px}
+  .drawer-body{flex:1;overflow-y:auto;padding:20px}
+  .cfg-group{margin-bottom:26px}
+  .cfg-group h3{font-size:13px;color:var(--text-muted);margin-bottom:12px;letter-spacing:.5px}
+  .cfg-group-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .cfg-group-head h3{margin-bottom:0}
+  .cfg-card{background:var(--chip);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;margin-bottom:10px}
+  .cfg-card .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .cfg-card .row b{font-size:13.5px}
+  .cfg-card .row .badge{font-size:10px;padding:2px 8px;border-radius:5px;background:var(--accent-soft,rgba(0,0,0,.06));color:var(--accent)}
+  .cfg-card p{font-size:12px;color:var(--text-muted);line-height:1.6}
+  .cfg-card .field{display:block;margin-top:10px}
+  .cfg-card .field label{font-size:11px;color:var(--text-muted);display:block;margin-bottom:4px}
+  .cfg-card .field input{width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:7px;background:var(--panel-solid);
+    color:var(--text);font-size:12.5px;outline:none;font-family:var(--sans)}
+  .cfg-card .field input:focus{border-color:var(--accent)}
+  .style-tag{display:inline-block;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--chip);
+    font-size:12px;margin:0 6px 6px 0;cursor:pointer;transition:.15s;font-family:var(--sans)}
+  .style-tag.active{border-color:var(--accent);color:var(--accent);background:var(--accent-soft,rgba(0,0,0,.05))}
+  .style-tag:hover{border-color:var(--accent)}
+  .style-input-row{display:flex;gap:6px;margin-top:2px}
+  .style-input-row input{flex:1;min-width:0;padding:7px 12px;border:1px solid var(--border);border-radius:999px;
+    background:var(--panel-solid);color:var(--text);font-size:12px;outline:none;font-family:var(--sans)}
+  .style-input-row input:focus{border-color:var(--accent)}
+  .style-input-row button{padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--chip);
+    color:var(--text);font-size:12px;cursor:pointer;font-family:var(--sans);transition:.15s}
+  .style-input-row button:hover{border-color:var(--accent);color:var(--accent)}
+  .kb-doc{display:flex;align-items:center;gap:10px;padding:9px;background:var(--chip);border:1px solid var(--border);border-radius:8px;margin-bottom:6px;font-size:12px}
+  .kb-doc .ic{width:24px;height:24px;border-radius:6px;background:var(--accent-soft,rgba(0,0,0,.06));display:grid;place-items:center;font-size:12px;color:var(--accent);flex-shrink:0}
+  .kb-doc .kb-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .kb-doc .sz{margin-left:auto;color:var(--text-muted);font-size:10px;flex-shrink:0}
+  .hint-note{font-size:11px;color:var(--text-muted);line-height:1.6;background:var(--chip);border:1px dashed var(--border);border-radius:8px;padding:10px;margin-top:8px}
+  .mini-empty{font-size:11.5px;color:var(--text-muted);padding:16px 10px;text-align:center;border:1px dashed var(--border);border-radius:8px}
+
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  @media (max-width:1100px){ .chat{width:330px} .sidebar{width:230px} .reader-body{padding:30px 30px 60px} }
+</style>
+</head>
+<body>
+
+<div class="bg-layer"></div>
+<div class="bg-overlay"></div>
+
+<!-- 顶部栏 -->
+<header class="topbar">
+  <div class="brand"><div class="logo">墨</div><span>墨叙</span></div>
+  <div class="book-title">当前作品 · <b id="topBookTitle">星尘魔法学院</b></div>
+  <div class="spacer"></div>
+
+  <div class="theme-switch" id="themeSwitch">
+    <button class="theme-btn" id="themeBtn">
+      <span class="dot" id="themeDot"></span><span id="themeName">哈尔的移动城堡</span>
+      <span style="font-size:10px;color:var(--text-muted)">▾</span>
+    </button>
+    <div class="theme-menu" id="themeMenu"></div>
+  </div>
+  <button class="icon-btn" id="settingsBtn" title="设置">⚙</button>
+</header>
+
+<!-- 工作区 -->
+<main class="workspace">
+  <!-- 左栏 -->
+  <aside class="sidebar">
+    <div class="side-head">书架 <button class="icon-btn head-add" id="addBookBtn" title="新建作品">+</button></div>
+    <div class="new-book-row" id="newBookRow">
+      <input id="newBookName" placeholder="输入作品名，回车创建" maxlength="20">
+      <button id="confirmBookBtn">创建</button>
+    </div>
+    <div class="book-list" id="bookList"></div>
+    <div class="divider"></div>
+    <div class="tree" id="tree"></div>
+  </aside>
+
+  <!-- 中栏 -->
+  <section class="reader">
+    <div class="reader-tabs">
+      <div class="tab" data-tab="chapter">正文</div>
+      <div class="tab active" data-tab="outline">章纲</div>
+    </div>
+    <div class="reader-body" id="readerBody"></div>
+  </section>
+
+  <!-- 右栏 -->
+  <aside class="chat">
+    <div class="chat-head">
+      <div class="avatar">✦</div>
+      <div><b>写作助手</b><br><span>DeepSeek · 已连接</span></div>
+    </div>
+    <div class="chat-msgs" id="chatMsgs">
+      <div class="msg ai">
+        <span class="role">助手</span>
+        <div class="bubble">你好～选中正文中的任意文字，点「自由对话」就能针对它精修。也可以直接在这里聊想法，或点左下角「＋」添加知识库、Skill 和文件。</div>
+      </div>
+    </div>
+    <div class="chat-input-zone">
+      <div id="attachArea"></div>
+      <div class="chat-input-row">
+        <button class="add-btn" id="addBtn" title="添加知识库 / Skill / 文件">＋</button>
+        <textarea class="chat-input" id="chatInput" rows="1" placeholder="对选中的内容说点什么，或直接聊想法…"></textarea>
+        <button class="send-btn" id="sendBtn" title="发送">↑</button>
+      </div>
+      <div class="add-menu" id="addMenu">
+        <button data-add="kb">📚 添加知识库</button>
+        <button data-add="skill">⚡ 添加 Skill</button>
+        <button data-add="file">📎 上传文件</button>
+      </div>
+      <div class="picker-menu" id="pickerMenu"></div>
+      <input type="file" id="chatFile" hidden multiple>
+    </div>
+  </aside>
+</main>
+
+<!-- 选中浮层 -->
+<div class="selection-pop" id="selectionPop">💬 自由对话</div>
+
+<!-- toast -->
+<div class="toast" id="toast"></div>
+
+<!-- 设置抽屉 -->
+<div class="drawer-mask" id="drawerMask"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-head"><b>设置</b><button class="icon-btn" id="closeDrawer" style="width:32px;height:32px">✕</button></div>
+  <div class="drawer-body">
+    <div class="cfg-group">
+      <h3>模型配置</h3>
+      <div class="cfg-card">
+        <div class="row"><b>DeepSeek Chat</b><span class="badge">当前使用</span></div>
+        <p>OpenAI 兼容接口，密钥仅存于本地。</p>
+        <span class="field"><label>Base URL</label><input value="https://api.deepseek.com" readonly></span>
+        <span class="field"><label>Model</label><input value="deepseek-chat" readonly></span>
+        <span class="field"><label>API Key</label><input type="password" value="sk-••••••••••••" readonly></span>
+      </div>
+      <div class="cfg-card" style="opacity:.65">
+        <div class="row"><b>+ 添加模型</b></div>
+        <p>支持 OpenAI / Claude / 通义 / Ollama 等任意兼容接口。</p>
+      </div>
+    </div>
+
+    <div class="cfg-group">
+      <h3>写作风格（独立于主题，可选）</h3>
+      <div id="styleTags">
+        <span class="style-tag" data-style="细腻治愈">细腻治愈</span>
+        <span class="style-tag" data-style="热血爽文">热血爽文</span>
+        <span class="style-tag" data-style="悬疑冷峻">悬疑冷峻</span>
+        <span class="style-tag" data-style="古风雅致">古风雅致</span>
+        <span class="style-tag" data-style="科幻硬核">科幻硬核</span>
+      </div>
+      <div class="style-input-row">
+        <input id="customStyle" placeholder="自定义风格（选填）">
+        <button id="addStyleBtn">添加</button>
+      </div>
+    </div>
+
+    <div class="cfg-group">
+      <div class="cfg-group-head"><h3>知识库</h3><button class="mini-btn" id="importKbBtn">导入</button></div>
+      <input type="file" id="kbFile" hidden multiple accept=".md,.txt,.json,.pdf,.doc,.docx,.csv">
+      <div id="kbList"></div>
+      <p class="hint-note">生成时自动检索相关片段注入上下文；未命中时不注入，不强制每轮都带。</p>
+    </div>
+
+    <div class="cfg-group">
+      <div class="cfg-group-head"><h3>Skill 模板</h3><button class="mini-btn" id="importSkillBtn">导入</button></div>
+      <input type="file" id="skillFile" hidden multiple accept=".md,.txt,.json">
+      <div id="skillList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ 数据 ============ */
+const THEMES = [
+  {id:'howl', name:'哈尔的移动城堡', group:'动漫'},
+  {id:'hogwarts', name:'哈利波特', group:'动漫'},
+  {id:'flowers', name:'花海', group:'风景'},
+  {id:'snow', name:'雪中小屋', group:'风景'},
+  {id:'mountain', name:'高山流水', group:'风景'},
+];
+
+const BOOKS = [
+  {
+    id:'b1', title:'星尘魔法学院', status:'进行中',
+    cover:'linear-gradient(135deg,var(--accent),var(--accent-2))',
+    outline:[
+      {n:1, title:'初临学院', desc:'少女林晚带着祖传星尘吊坠抵达星尘魔法学院，在校门口邂逅神秘的学长，第一次感受到空气中流动的魔力。', status:'已定稿'},
+      {n:2, title:'室友', desc:'被分进老旧的风铃宿舍，与性格迥异的室友苏晓结识，两人因一次小小的魔法事故拉近了距离。', status:'写作中'},
+      {n:3, title:'飞行课', desc:'第一堂飞行课，林晚的扫帚失控飞向禁林方向，学长再次出现救场，留下更多疑问。', status:'待写'},
+      {n:4, title:'禁林', desc:'为寻找吊坠的来历，林晚夜探禁林，发现学院隐藏百年的星尘祭秘密。', status:'待写'},
+      {n:5, title:'星尘祭', desc:'学院百年一度的星尘祭来临，林晚在仪式中觉醒了吊坠的真正力量。', status:'待写'},
+    ],
+    chapters:{
+      1: {title:'第一章 · 初临学院', meta:'已定稿 · 2026-12-01', body:[
+        '九月的风穿过星尘山脉，把云雾揉成一缕缕薄纱，披在山腰那座尖塔林立的学院肩上。林晚攥紧了背包带子，仰头望向校门上方缓缓旋转的星象仪，金属齿轮咬合的声音像某种古老的低语。',
+        '她低头看了眼掌心那块温润的星形吊坠——外婆留下的遗物，据说能指引有星尘血统的人找到归途。此刻吊坠正微微发烫，仿佛在回应学院里某种她还听不见的呼唤。',
+        '"新生？"一个声音从身侧传来。林晚转过头，看见一个穿着深蓝斗篷的少年靠在石柱上，领口别着一枚银色的鹰徽。他的眼睛颜色很浅，像清晨的天空，"你的扫帚在抖。"',
+        '林晚这才发现自己另一只手里的扫帚正不安地震颤着，鬃毛一根根竖了起来。她脸一红，连忙把它夹到臂弯里。少年却笑了，那笑意很浅，像风掠过湖面。',
+        '"别怕，星尘学院的扫帚都有点脾气。"他直起身，斗篷下摆扫过石阶，"我叫陆沉。如果你找不到风铃宿舍，可以跟着那盏灯走。"他指了指校门内侧一盏正随风轻摆的纸灯笼，灯笼上绘着一弯小小的月牙。',
+        '林晚还没来得及道谢，少年已经转身走进了人群，深蓝的斗篷很快被各色新生的身影淹没。她站在原地，掌心的吊坠依然温热，像是替她记住了这个早晨。'
+      ]},
+      2: {title:'第二章 · 室友', meta:'写作中 · 2026-12-03', body:[
+        '风铃宿舍在学院最东侧，是一栋爬满常春藤的三层木楼。林晚推开漆色剥落的房门时，屋里已经有了人——一个把头发染成粉橘色的姑娘正盘腿坐在窗台上，手里转着一支冒火星的笔。',
+        '"你就是林晚？"姑娘跳下来，大大咧咧地伸出手，"我叫苏晓，以后就是室友啦。别嫌弃我话多，我就是嘴停不下来。"她的笔在指尖又转了一圈，火星溅到手背上，她嘶了一声，随手一甩，火星变成一只小小的火蝶飞出窗外。'
+      ]}
+    }
+  },
+  {
+    id:'b2', title:'雪山来信', status:'草稿',
+    cover:'linear-gradient(135deg,#7fb3d5,#9ad1c8)',
+    outline:[
+      {n:1, title:'雪夜来信', desc:'独自守林的男人在暴雪夜收到一封没有寄件人的信，信里写着他二十年前没能说出口的话。', status:'草稿'},
+      {n:2, title:'旧站台', desc:'他循着信里的线索下山，在废弃的火车站遇见一个似曾相识的旅人。', status:'待写'},
+      {n:3, title:'雪停之后', desc:'真相在晨光里揭开，雪山恢复了寂静，而有些等待终于有了回音。', status:'待写'},
+    ],
+    chapters:{
+      1: {title:'第一章 · 雪夜来信', meta:'草稿 · 2026-11-28', body:[
+        '列车在午夜停靠，雪片像无数细小的白蛾扑向站台的灯。男人裹紧大衣，踩着没过脚踝的积雪回到林中小屋，炉火将熄未熄，映得四壁忽明忽暗。',
+        '门缝里塞着一个牛皮纸信封，边角已经被雪水浸软。信封上没有寄件人，只有一行被冻得发颤的字迹：给还在等的人。'
+      ]}
+    }
+  },
+  {
+    id:'b3', title:'山海异闻录', status:'未开始',
+    cover:'linear-gradient(135deg,#5eb8a3,#b388eb)',
+    outline:[],
+    chapters:{}
+  }
+];
+
+/* 模拟 AI 对不同指令的回复池 */
+const REPLIES = {
+  polish: '九月的风裹着星尘山脉特有的清冽，穿过层层叠叠的云雾，将它们揉成一缕缕薄如蝉翼的纱，轻轻披在山腰那座尖塔林立、轮廓古老的学院肩上。林晚的指尖微微收紧，攥住了背包带子，仰头望向校门上方那架缓缓旋转的星象仪——黄铜齿轮咬合的咔哒声，像某种穿越了百年的低语，落进她耳里。',
+  expand: '九月的风穿过星尘山脉，把云雾揉成一缕缕薄纱，披在山腰那座尖塔林立的学院肩上。山间的空气里浮动着若有若无的星光碎屑，像有人把整条银河碾碎了撒进晨风里。林晚攥紧了背包带子，仰头望向校门上方缓缓旋转的星象仪，金属齿轮咬合的声音像某种古老的低语。她深吸一口气，胸口微微发胀——这就是外婆信里写过的地方，是她血脉里回响了十七年的名字。',
+  default: '我为你重写了这段，让画面更聚焦、节奏更紧凑。你可以点「替换原文」直接应用，或继续告诉我哪里还需要调整。'
+};
+
+/* ============ 工具 ============ */
+const CN_NUM = ['零','一','二','三','四','五','六','七','八','九','十'];
+function cnNum(n){ return CN_NUM[n] || n; }
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtSize(bytes){
+  if(bytes >= 1024*1024) return (bytes/1024/1024).toFixed(1) + ' MB';
+  if(bytes >= 1024) return Math.round(bytes/1024) + ' KB';
+  return bytes + ' B';
+}
+function nowLabel(){
+  const d = new Date();
+  const p = n => String(n).padStart(2,'0');
+  return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/* ============ 状态 ============ */
+let currentBookId = 'b1';
+let currentTab = 'outline';
+let currentChapter = 1;
+let selectedStyle = null;
+let pendingRef = null;          // 选中的引用文字
+let pendingAttach = [];         // {type:'kb'|'skill'|'file', name}
+
+const kbDocs = [
+  {name:'世界观设定集.md', size:'12 KB'},
+  {name:'人物档案.md', size:'8 KB'},
+  {name:'魔法体系说明.txt', size:'3 KB'}
+];
+const skills = [
+  {name:'章纲生成器', desc:'从一段想法自动扩写成结构化章纲。'},
+  {name:'章节正文生成', desc:'依据选中章纲条目生成对应章节初稿。'},
+  {name:'设定一致性检查', desc:'扫描正文与知识库设定的冲突。'}
+];
+
+function getBook(){ return BOOKS.find(b => b.id === currentBookId) || BOOKS[0]; }
+
+/* ============ 主题菜单 ============ */
+const themeMenu = document.getElementById('themeMenu');
+THEMES.forEach(t=>{
+  const el = document.createElement('div');
+  el.className = 'theme-opt' + (t.id==='howl'?' active':'');
+  el.dataset.id = t.id;
+  el.innerHTML = `<div class="thumb" style="background-image:url(assets/theme-${t.id}.jpg)"></div>
+    <div class="meta"><b>${t.name}</b><span>${t.group}</span></div>`;
+  el.onclick = ()=> setTheme(t.id);
+  themeMenu.appendChild(el);
+});
+function setTheme(id){
+  document.documentElement.setAttribute('data-theme', id);
+  const t = THEMES.find(x=>x.id===id);
+  document.getElementById('themeName').textContent = t.name;
+  document.getElementById('themeDot').style.backgroundImage = `url(assets/theme-${id}.jpg?v=2)`;
+  themeMenu.querySelectorAll('.theme-opt').forEach(e=>e.classList.toggle('active', e.dataset.id===id));
+  themeMenu.classList.remove('open');
+}
+setTheme('howl');
+
+document.getElementById('themeBtn').onclick = (e)=>{ e.stopPropagation(); themeMenu.classList.toggle('open'); };
+
+/* ============ 设置抽屉 ============ */
+const drawer = document.getElementById('drawer'), mask = document.getElementById('drawerMask');
+function openDrawer(){ drawer.classList.add('open'); mask.classList.add('open'); }
+function closeDrawer(){ drawer.classList.remove('open'); mask.classList.remove('open'); }
+document.getElementById('settingsBtn').onclick = openDrawer;
+document.getElementById('closeDrawer').onclick = closeDrawer;
+mask.onclick = closeDrawer;
+
+/* 写作风格：可选可不选，可自定义 */
+const styleTags = document.getElementById('styleTags');
+styleTags.addEventListener('click', (e)=>{
+  const tag = e.target.closest('.style-tag');
+  if(!tag || !styleTags.contains(tag)) return;
+  const name = tag.dataset.style;
+  selectedStyle = (selectedStyle === name) ? null : name;
+  refreshStyleTags();
+});
+function refreshStyleTags(){
+  styleTags.querySelectorAll('.style-tag').forEach(t=> t.classList.toggle('active', t.dataset.style === selectedStyle));
+}
+document.getElementById('addStyleBtn').onclick = ()=>{
+  const input = document.getElementById('customStyle');
+  const name = input.value.trim();
+  if(!name){ showToast('请输入自定义风格名称'); return; }
+  if(![...styleTags.querySelectorAll('.style-tag')].some(t => t.dataset.style === name)){
+    const el = document.createElement('span');
+    el.className = 'style-tag';
+    el.dataset.style = name;
+    el.textContent = name;
+    styleTags.appendChild(el);
+  }
+  selectedStyle = name;
+  refreshStyleTags();
+  input.value = '';
+  showToast(`已选择风格「${name}」`);
+};
+
+/* ============ 知识库 / Skill 的导入与渲染 ============ */
+const kbList = document.getElementById('kbList');
+const skillList = document.getElementById('skillList');
+const kbFile = document.getElementById('kbFile');
+const skillFile = document.getElementById('skillFile');
+
+function renderKbList(){
+  kbList.innerHTML = kbDocs.length
+    ? kbDocs.map(d=>`<div class="kb-doc"><span class="ic">📄</span><span class="kb-name">${esc(d.name)}</span><span class="sz">${esc(d.size)}</span></div>`).join('')
+    : `<div class="mini-empty">暂无知识库文件，点击右上角「导入」添加</div>`;
+}
+function renderSkillList(){
+  skillList.innerHTML = skills.length
+    ? skills.map(s=>`<div class="cfg-card"><div class="row"><b>${esc(s.name)}</b></div><p>${esc(s.desc)}</p></div>`).join('')
+    : `<div class="mini-empty">暂无 Skill，点击右上角「导入」添加</div>`;
+}
+function addKbDoc(name, size, excerpt){
+  kbDocs.push({name, size, excerpt});
+  renderKbList();
+}
+
+document.getElementById('importKbBtn').onclick = ()=> kbFile.click();
+kbFile.onchange = (e)=>{
+  const files = [...e.target.files];
+  files.forEach(f => kbDocs.push({name:f.name, size:fmtSize(f.size)}));
+  renderKbList();
+  if(files.length) showToast(`已导入 ${files.length} 个知识库文件`);
+  e.target.value = '';
+};
+
+document.getElementById('importSkillBtn').onclick = ()=> skillFile.click();
+skillFile.onchange = (e)=>{
+  const files = [...e.target.files];
+  files.forEach(f => {
+    const name = f.name.replace(/\.[^.]+$/, '');
+    skills.push({name, desc:'从文件导入的自定义 Skill。'});
+  });
+  renderSkillList();
+  if(files.length) showToast(`已导入 ${files.length} 个 Skill`);
+  e.target.value = '';
+};
+
+renderKbList();
+renderSkillList();
+
+/* ============ 书架：切换 / 新建 ============ */
+const bookList = document.getElementById('bookList');
+const treeEl = document.getElementById('tree');
+const readerBody = document.getElementById('readerBody');
+const topBookTitle = document.getElementById('topBookTitle');
+
+function renderBookList(){
+  bookList.innerHTML = BOOKS.map(b=>`
+    <div class="book-item ${b.id===currentBookId?'active':''}" data-book="${b.id}">
+      <div class="book-cover" style="background:${b.cover}"></div>
+      <div class="info"><b>${esc(b.title)}</b><span>${b.outline.length} 章 · ${esc(b.status)}</span></div>
+    </div>`).join('');
+  bookList.querySelectorAll('.book-item').forEach(el=>{
+    el.onclick = ()=> switchBook(el.dataset.book);
+  });
+}
+
+function switchBook(id){
+  if(id === currentBookId) return;
+  currentBookId = id;
+  const book = getBook();
+  currentChapter = book.outline.length ? book.outline[0].n : null;
+  currentTab = book.outline.length ? 'chapter' : 'outline';
+  topBookTitle.textContent = book.title;
+  renderBookList();
+  syncTabs();
+  renderTree();
+  renderReader();
+  showToast(`已切换到《${book.title}》`);
+}
+
+const addBookBtn = document.getElementById('addBookBtn');
+const newBookRow = document.getElementById('newBookRow');
+const newBookName = document.getElementById('newBookName');
+
+addBookBtn.onclick = ()=>{
+  newBookRow.classList.toggle('show');
+  if(newBookRow.classList.contains('show')) newBookName.focus();
+};
+function createBook(){
+  const title = newBookName.value.trim();
+  if(!title){ showToast('请先输入作品名'); newBookName.focus(); return; }
+  const id = 'b' + Date.now();
+  BOOKS.push({
+    id, title, status:'草稿',
+    cover:`linear-gradient(135deg,hsl(${Math.floor(Math.random()*360)},60%,62%),hsl(${Math.floor(Math.random()*360)},60%,70%))`,
+    outline:[], chapters:{}
+  });
+  newBookName.value = '';
+  newBookRow.classList.remove('show');
+  renderBookList();
+  currentBookId = id;
+  currentChapter = null;
+  currentTab = 'outline';
+  topBookTitle.textContent = title;
+  renderBookList();
+  syncTabs();
+  renderTree();
+  renderReader();
+  showToast(`已创建《${title}》`);
+}
+document.getElementById('confirmBookBtn').onclick = createBook;
+newBookName.addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter') createBook();
+  if(e.key === 'Escape') newBookRow.classList.remove('show');
+});
+
+/* ============ 章纲 / 章节 联动渲染 ============ */
+function renderTree(){
+  const book = getBook();
+  let html = `<div class="tree-label">章纲 / 章节</div>
+    <div class="tree-node ${currentTab==='outline'?'active':''}" data-view="outline">
+      <span>📋</span> 章纲 <span class="tag">${book.outline.length} 条</span>
+    </div>`;
+  if(book.outline.length){
+    html += `<div class="tree-children">` + book.outline.map(o=>`
+      <div class="tree-node ${currentTab==='chapter' && currentChapter===o.n?'active':''}" data-chapter="${o.n}">
+        <span>✦</span> 第${cnNum(o.n)}章 · ${esc(o.title)}
+        <span class="tag ${o.status==='已定稿'||o.status==='草稿'?'done':''}">${esc(o.status||'待写')}</span>
+      </div>`).join('') + `</div>`;
+  } else {
+    html += `<div class="mini-empty" style="margin:8px 6px">还没有章纲</div>`;
+  }
+  treeEl.innerHTML = html;
+
+  treeEl.querySelectorAll('.tree-node').forEach(node=>{
+    node.onclick = ()=>{
+      if(node.dataset.view === 'outline'){
+        switchTab('outline');
+      } else if(node.dataset.chapter){
+        goChapter(+node.dataset.chapter);
+      }
+    };
+  });
+}
+
+function syncTabs(){
+  document.querySelectorAll('.tab').forEach(e=> e.classList.toggle('active', e.dataset.tab === currentTab));
+}
+
+function renderReader(){
+  const book = getBook();
+  if(currentTab === 'outline'){
+    renderOutline(book);
+  } else {
+    renderChapter(book);
+  }
+}
+
+function renderOutline(book){
+  if(!book.outline.length){
+    readerBody.innerHTML = `<div class="empty-hint">《${esc(book.title)}》还没有章纲。<br>可以先在设置里导入，或新建章纲内容。</div>`;
+    return;
+  }
+  readerBody.innerHTML = `<div class="outline-view">
+    <h2 style="font-family:var(--sans);font-size:20px;margin-bottom:6px">《${esc(book.title)}》章纲</h2>
+    <div style="color:var(--text-muted);font-size:12px;margin-bottom:20px;font-family:var(--sans)">当前第 ${currentChapter ? cnNum(currentChapter) : '-'} 章 · 点击条目生成对应正文</div>
+    ${book.outline.map(o=>`
+      <div class="outline-item ${o.n===currentChapter?'active':''}" data-gen="${o.n}">
+        <div class="num">${o.n}</div>
+        <div class="oi-body"><b>${esc(o.title)}</b><p>${esc(o.desc)}</p></div>
+        <div class="oi-act">✦ 生成正文</div>
+      </div>`).join('')}
+  </div>`;
+  readerBody.querySelectorAll('.outline-item').forEach(el=>{
+    el.onclick = ()=>{
+      const n = +el.dataset.gen;
+      goChapter(n);
+      showToast(`已跳转到第 ${n} 章`);
+    };
+  });
+  const activeItem = readerBody.querySelector('.outline-item.active');
+  if(activeItem) activeItem.scrollIntoView({block:'nearest'});
+}
+
+function renderChapter(book){
+  const c = currentChapter ? book.chapters[currentChapter] : null;
+  if(!c){
+    readerBody.innerHTML = `<div class="empty-hint">本章正文尚未生成。<br>可以先切换到「章纲」查看这一章的规划。</div>`;
+    return;
+  }
+  readerBody.innerHTML = `<div class="reader-content">
+    <h2>${esc(c.title)}</h2>
+    <div class="chapter-meta">${esc(c.meta)} · 共 ${c.body.length} 段</div>
+    ${c.body.map(p=>`<p>${esc(p)}</p>`).join('')}
+  </div>`;
+}
+
+function switchTab(tab){
+  const book = getBook();
+  if(tab === 'chapter' && !currentChapter && book.outline.length){
+    currentChapter = book.outline[0].n;
+  }
+  currentTab = tab;
+  syncTabs();
+  renderTree();
+  renderReader();
+}
+
+function goChapter(n){
+  currentChapter = n;
+  currentTab = 'chapter';
+  syncTabs();
+  renderTree();
+  renderReader();
+}
+
+document.querySelectorAll('.tab').forEach(t=> t.onclick = ()=> switchTab(t.dataset.tab));
+
+/* ============ 核心：选中 → 浮层 → 自由对话 ============ */
+const selPop = document.getElementById('selectionPop');
+let currentSelection = null;
+
+document.addEventListener('mouseup', (e)=>{
+  setTimeout(()=>{
+    const sel = window.getSelection();
+    const text = sel.toString().trim();
+    if(text && text.length>1){
+      const anchor = sel.anchorNode;
+      if(anchor && readerBody.contains(anchor) && currentTab==='chapter'){
+        const range = sel.getRangeAt(0);
+        const rect = range.getBoundingClientRect();
+        currentSelection = { text, range: range.cloneRange() };
+        selPop.style.left = (rect.left + rect.width/2 - 60) + 'px';
+        selPop.style.top = (rect.top - 40) + 'px';
+        selPop.classList.add('show');
+        return;
+      }
+    }
+    selPop.classList.remove('show');
+    currentSelection = null;
+  },10);
+});
+
+selPop.addEventListener('mousedown', (e)=> e.preventDefault());
+selPop.onclick = ()=>{
+  if(!currentSelection) return;
+  pendingRef = currentSelection.text;
+  renderAttachArea();
+  document.getElementById('chatInput').focus();
+  selPop.classList.remove('show');
+  showToast('已引用到对话框，可勾选加入知识库');
+};
+
+/* ============ 引用块 / 附件 / 聊天 ============ */
+const attachArea = document.getElementById('attachArea');
+const chatMsgs = document.getElementById('chatMsgs');
+const chatInput = document.getElementById('chatInput');
+const sendBtn = document.getElementById('sendBtn');
+
+function renderAttachArea(){
+  let html = '';
+  if(pendingRef){
+    html += `<div class="ref-block">
+      <div class="ref-main">
+        <span class="ref-label">引用</span>
+        <span class="ref-text">${esc(pendingRef)}</span>
+        <span class="ref-close" id="refClose">✕</span>
+      </div>
+      <label class="ref-kb-toggle"><input type="checkbox" id="refAddKb"><span>同时加入知识库</span></label>
+    </div>`;
+  }
+  if(pendingAttach.length){
+    html += `<div class="attach-chips">` + pendingAttach.map((a,i)=>{
+      const icon = a.type==='kb' ? '📚' : a.type==='skill' ? '⚡' : '📎';
+      return `<span class="attach-chip"><span>${icon}</span>${esc(a.name)}<b class="attach-x" data-remove="${i}">×</b></span>`;
+    }).join('') + `</div>`;
+  }
+  attachArea.innerHTML = html;
+
+  const refClose = document.getElementById('refClose');
+  if(refClose) refClose.onclick = ()=>{ pendingRef = null; renderAttachArea(); };
+  attachArea.querySelectorAll('[data-remove]').forEach(x=>{
+    x.onclick = ()=>{ pendingAttach.splice(+x.dataset.remove, 1); renderAttachArea(); };
+  });
+}
+
+/* 对话内的「＋」：知识库 / Skill / 文件 */
+const addBtn = document.getElementById('addBtn');
+const addMenu = document.getElementById('addMenu');
+const pickerMenu = document.getElementById('pickerMenu');
+const chatFile = document.getElementById('chatFile');
+
+addBtn.onclick = (e)=>{
+  e.stopPropagation();
+  pickerMenu.classList.remove('open');
+  addMenu.classList.toggle('open');
+};
+addMenu.querySelectorAll('[data-add]').forEach(btn=>{
+  btn.onclick = (e)=>{
+    e.stopPropagation();
+    const type = btn.dataset.add;
+    if(type === 'file'){
+      addMenu.classList.remove('open');
+      chatFile.click();
+    } else {
+      openPicker(type);
+    }
+  };
+});
+
+function openPicker(type){
+  const list = type === 'kb' ? kbDocs : skills;
+  if(!list.length){
+    addMenu.classList.remove('open');
+    showToast(type === 'kb' ? '知识库为空，请先在设置中导入' : '还没有 Skill，请先在设置中导入');
+    return;
+  }
+  pickerMenu.innerHTML = `<div class="picker-title">${type === 'kb' ? '选择知识库' : '选择 Skill'}</div>` +
+    list.map((it,i)=>`<button class="picker-item" data-pick="${i}">${type === 'kb' ? '📚' : '⚡'} ${esc(it.name)}</button>`).join('');
+  pickerMenu.classList.add('open');
+  addMenu.classList.remove('open');
+  pickerMenu.querySelectorAll('[data-pick]').forEach(b=>{
+    b.onclick = (e)=>{
+      e.stopPropagation();
+      const it = list[+b.dataset.pick];
+      addAttach(type, it.name);
+      pickerMenu.classList.remove('open');
+    };
+  });
+}
+
+function addAttach(type, name){
+  if(pendingAttach.some(a => a.type === type && a.name === name)){
+    showToast('已经添加过了');
+    return;
+  }
+  pendingAttach.push({type, name});
+  renderAttachArea();
+  showToast(`已添加${type === 'kb' ? '知识库' : type === 'skill' ? ' Skill' : '文件'}：${name}`);
+}
+
+chatFile.onchange = (e)=>{
+  const files = [...e.target.files];
+  files.forEach(f => addAttach('file', f.name));
+  e.target.value = '';
+};
+
+chatInput.addEventListener('input', ()=>{ chatInput.style.height='auto'; chatInput.style.height=Math.min(chatInput.scrollHeight,120)+'px'; });
+chatInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); } });
+sendBtn.onclick = sendMessage;
+
+function pushMsg(role, html, actions){
+  const el = document.createElement('div');
+  el.className = 'msg '+role;
+  el.innerHTML = `<span class="role">${role==='user'?'我':'助手'}</span><div class="bubble">${html}</div>` +
+    (actions?`<div class="actions">${actions}</div>`:'');
+  chatMsgs.appendChild(el);
+  chatMsgs.scrollTop = chatMsgs.scrollHeight;
+  return el;
+}
+
+function sendMessage(){
+  const text = chatInput.value.trim();
+  const ref = pendingRef;
+  const attachments = pendingAttach.slice();
+  const addKbBox = document.getElementById('refAddKb');
+  const addToKb = !!(addKbBox && addKbBox.checked);
+  if(!text && !ref && !attachments.length) return;
+
+  let userHtml = '';
+  if(ref){
+    userHtml += `<div class="msg-quote">${esc(ref)}</div>`;
+  }
+  if(attachments.length){
+    userHtml += `<div class="msg-attach">${attachments.map(a=>{
+      const icon = a.type==='kb' ? '📚' : a.type==='skill' ? '⚡' : '📎';
+      return `${icon} ${esc(a.name)}`;
+    }).join(' · ')}</div>`;
+  }
+  userHtml += esc(text) || (ref ? '(针对引用内容精修)' : '(处理附件)');
+  pushMsg('user', userHtml);
+
+  if(ref && addToKb){
+    addKbDoc(`引用摘录 · ${nowLabel()}`, `${ref.length} 字`, ref);
+    showToast('已把引用加入知识库');
+  }
+
+  chatInput.value=''; chatInput.style.height='auto';
+  pendingRef = null; pendingAttach = [];
+  renderAttachArea();
+
+  // 模拟思考
+  const typing = document.createElement('div');
+  typing.className='msg ai'; typing.innerHTML=`<div class="bubble" style="display:inline-block"><div class="typing"><span></span><span></span><span></span></div></div>`;
+  chatMsgs.appendChild(typing); chatMsgs.scrollTop=chatMsgs.scrollHeight;
+  sendBtn.disabled=true;
+
+  setTimeout(()=>{
+    typing.remove();
+    let reply;
+    const lower = (text||'').toLowerCase();
+    if(lower.includes('画面')||lower.includes('细腻')||lower.includes('润色')||lower.includes('生动')) reply = REPLIES.polish;
+    else if(lower.includes('扩写')||lower.includes('展开')||lower.includes('详细')) reply = REPLIES.expand;
+    else reply = REPLIES.default;
+    const actions = ref
+      ? `<button class="mini-btn primary" data-replace="1">替换原文</button>
+         <button class="mini-btn" data-again="1">再改一版</button>
+         <button class="mini-btn" data-copy="1">复制</button>`
+      : `<button class="mini-btn" data-copy="1">复制</button>`;
+    const m = pushMsg('ai', reply, actions);
+    if(ref){
+      m.querySelector('[data-replace]').onclick = ()=> replaceInReader(ref, reply);
+      m.querySelector('[data-again]').onclick = ()=>{ pendingRef = ref; renderAttachArea(); showToast('已重新引用，可继续提要求'); };
+    }
+    m.querySelectorAll('[data-copy]').forEach(b=> b.onclick = ()=>{ navigator.clipboard?.writeText(reply); showToast('已复制'); });
+    sendBtn.disabled=false;
+  }, 900 + Math.random()*700);
+}
+
+/* 替换正文中的文字 */
+function replaceInReader(oldText, newText){
+  const content = readerBody.querySelector('.reader-content');
+  if(!content) return;
+  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  let node;
+  while(node = walker.nextNode()){
+    const idx = node.nodeValue.indexOf(oldText);
+    if(idx>=0){
+      const before = node.nodeValue.slice(0, idx);
+      const after = node.nodeValue.slice(idx + oldText.length);
+      const span = document.createElement('span');
+      span.className = 'quote-inline';
+      span.textContent = newText;
+      const parent = node.parentNode;
+      parent.insertBefore(document.createTextNode(before), node);
+      parent.insertBefore(span, node);
+      parent.insertBefore(document.createTextNode(after), node);
+      parent.removeChild(node);
+      span.scrollIntoView({behavior:'smooth', block:'center'});
+      setTimeout(()=>{ span.style.transition='background .8s'; span.style.background='transparent'; span.style.borderLeftColor='transparent'; }, 400);
+      showToast('已替换原文，原版本已存入章节历史');
+      return;
+    }
+  }
+  showToast('未找到原片段（可能已被修改）');
+}
+
+/* ============ 点击空白处关闭菜单 ============ */
+document.addEventListener('click', ()=>{
+  themeMenu.classList.remove('open');
+  addMenu.classList.remove('open');
+  pickerMenu.classList.remove('open');
+});
+
+/* ============ toast ============ */
+const toast = document.getElementById('toast');
+let toastTimer;
+function showToast(msg){
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> toast.classList.remove('show'), 2200);
+}
+
+/* ============ 初始化 ============ */
+topBookTitle.textContent = getBook().title;
+renderBookList();
+syncTabs();
+renderTree();
+renderReader();
+</script>
+</body>
+</html>
