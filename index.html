@@ -386,7 +386,7 @@
     <div class="chat-msgs" id="chatMsgs">
       <div class="msg ai">
         <span class="role">助手</span>
-        <div class="bubble">你好～选中正文中的任意文字，点「自由对话」就能针对它精修。也可以直接在这里聊想法，或点左下角「＋」添加知识库、Skill 和文件。</div>
+        <div class="bubble">你好～选中正文或章纲中的任意文字，点「自由对话」就能针对它修改。也可以直接在这里聊想法，或点左下角「＋」添加知识库、Skill、章纲和文件。</div>
       </div>
     </div>
     <div class="chat-input-zone">
@@ -399,6 +399,7 @@
       <div class="add-menu" id="addMenu">
         <button data-add="kb">📚 添加知识库</button>
         <button data-add="skill">⚡ 添加 Skill</button>
+        <button data-add="outline">📋 引用章纲</button>
         <button data-add="file">📎 上传文件</button>
       </div>
       <div class="picker-menu" id="pickerMenu"></div>
@@ -1375,10 +1376,19 @@ document.addEventListener('mouseup', (e)=>{
     const text = sel.toString().trim();
     if(text && text.length>1){
       const anchor = sel.anchorNode;
-      if(anchor && readerBody.contains(anchor) && currentTab==='chapter'){
+      if(anchor && readerBody.contains(anchor)){
         const range = sel.getRangeAt(0);
         const rect = range.getBoundingClientRect();
-        currentSelection = { text, range: range.cloneRange() };
+        const anchorEl = anchor.nodeType === 1 ? anchor : anchor.parentElement;
+        const itemEl = anchorEl && anchorEl.closest('.outline-item');
+        const type = currentTab === 'outline' ? 'outline' : 'body';
+        currentSelection = {
+          text,
+          range: range.cloneRange(),
+          type,
+          n: type === 'outline' ? (itemEl ? +itemEl.dataset.gen : currentChapter) : currentChapter,
+          mode: 'text'
+        };
         selPop.style.left = (rect.left + rect.width/2 - 60) + 'px';
         selPop.style.top = (rect.top - 40) + 'px';
         selPop.classList.add('show');
@@ -1393,11 +1403,16 @@ document.addEventListener('mouseup', (e)=>{
 selPop.addEventListener('mousedown', (e)=> e.preventDefault());
 selPop.onclick = ()=>{
   if(!currentSelection) return;
-  pendingRef = currentSelection.text;
+  pendingRef = {
+    text: currentSelection.text,
+    type: currentSelection.type,
+    n: currentSelection.n,
+    mode: currentSelection.mode
+  };
   renderAttachArea();
   document.getElementById('chatInput').focus();
   selPop.classList.remove('show');
-  showToast('已引用到对话框，可勾选加入知识库');
+  showToast(currentSelection.type === 'outline' ? '已引用章纲，可让助手修改' : '已引用到对话框，可勾选加入知识库');
 };
 
 /* ============ 引用块 / 附件 / 聊天 ============ */
@@ -1409,10 +1424,11 @@ const sendBtn = document.getElementById('sendBtn');
 function renderAttachArea(){
   let html = '';
   if(pendingRef){
+    const isOutline = pendingRef.type === 'outline';
     html += `<div class="ref-block">
       <div class="ref-main">
-        <span class="ref-label">引用</span>
-        <span class="ref-text">${esc(pendingRef)}</span>
+        <span class="ref-label">${isOutline ? '引用章纲' : '引用正文'}</span>
+        <span class="ref-text">${esc(pendingRef.text)}</span>
         <span class="ref-close" id="refClose">✕</span>
       </div>
       <label class="ref-kb-toggle"><input type="checkbox" id="refAddKb"><span>同时加入知识库</span></label>
@@ -1451,6 +1467,9 @@ addMenu.querySelectorAll('[data-add]').forEach(btn=>{
     if(type === 'file'){
       addMenu.classList.remove('open');
       chatFile.click();
+    } else if(type === 'outline'){
+      addMenu.classList.remove('open');
+      attachOutlineRef();
     } else {
       openPicker(type);
     }
@@ -1494,6 +1513,65 @@ chatFile.onchange = (e)=>{
   e.target.value = '';
 };
 
+/* 引用当前章纲到对话 */
+function attachOutlineRef(){
+  const book = getBook();
+  const o = book.outline.find(x=>x.n===currentChapter) || book.outline[0];
+  if(!o){ showToast('本书还没有章纲'); return; }
+  currentChapter = o.n;
+  pendingRef = { text:`${o.title}：${o.desc}`, type:'outline', n:o.n, mode:'entry' };
+  renderAttachArea();
+  chatInput.focus();
+  showToast(`已引用第 ${o.n} 章章纲`);
+}
+
+/* 模拟根据要求改写章纲 */
+function buildOutlineReply(text, instruction){
+  const ins = instruction || '';
+  let tail;
+  if(/悬疑|紧张|冲突|反转/.test(ins)) tail = '；提前埋下不安的伏笔，让冲突在本章中段爆发，结尾用未解之谜收束';
+  else if(/治愈|温柔|轻松|细腻/.test(ins)) tail = '；放慢节奏，用环境与动作细节烘托情绪，结尾落在温暖的生活片段';
+  else if(/扩写|详细|丰富/.test(ins)) tail = '；补充人物动作、对话与场景细节，让情节推进更有层次';
+  else tail = '；让因果更清晰、节奏更紧凑，结尾留下继续阅读的钩子';
+  const m = text.match(/^(.+?)[：:]\s*([\s\S]+)$/);
+  if(m) return `${m[1].trim()}：${m[2].trim().replace(/[。；;]\s*$/, '')}${tail}。`;
+  return `${text.trim().replace(/[。；;]\s*$/, '')}${tail}。`;
+}
+
+/* 把修改结果写回章纲 */
+function applyOutlineEdit(ref, newText){
+  const book = getBook();
+  const clean = newText.trim();
+  if(!clean) return;
+  let changed = false;
+  function applyTo(o){
+    if(ref.mode === 'entry'){
+      const m = clean.match(/^(.+?)[：:]\s*([\s\S]+)$/);
+      if(m){ o.title = m[1].trim(); o.desc = m[2].trim(); }
+      else o.desc = clean;
+      return true;
+    }
+    if(o.title.includes(ref.text)){ o.title = o.title.replace(ref.text, clean); return true; }
+    if(o.desc.includes(ref.text)){ o.desc = o.desc.replace(ref.text, clean); return true; }
+    return false;
+  }
+  if(ref.n){
+    const o = book.outline.find(x=>x.n===ref.n);
+    if(o) changed = applyTo(o);
+  }
+  if(!changed){
+    for(const o of book.outline){
+      if(applyTo(o)){ changed = true; break; }
+    }
+  }
+  if(!changed){ showToast('未找到对应的章纲片段'); return; }
+  selPop.classList.remove('show');
+  currentSelection = null;
+  renderTree();
+  renderReader();
+  showToast('已更新章纲');
+}
+
 chatInput.addEventListener('input', ()=>{ chatInput.style.height='auto'; chatInput.style.height=Math.min(chatInput.scrollHeight,120)+'px'; });
 chatInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); } });
 sendBtn.onclick = sendMessage;
@@ -1518,7 +1596,7 @@ function sendMessage(){
 
   let userHtml = '';
   if(ref){
-    userHtml += `<div class="msg-quote">${esc(ref)}</div>`;
+    userHtml += `<div class="msg-quote">${ref.type==='outline'?'【章纲】':''}${esc(ref.text)}</div>`;
   }
   if(attachments.length){
     userHtml += `<div class="msg-attach">${attachments.map(a=>{
@@ -1530,7 +1608,7 @@ function sendMessage(){
   pushMsg('user', userHtml);
 
   if(ref && addToKb){
-    addKbDoc(`引用摘录 · ${nowLabel()}`, `${ref.length} 字`, ref);
+    addKbDoc(`引用摘录 · ${nowLabel()}`, `${ref.text.length} 字`, ref.text);
     showToast('已把引用加入知识库');
   }
 
@@ -1548,17 +1626,29 @@ function sendMessage(){
     typing.remove();
     let reply;
     const lower = (text||'').toLowerCase();
-    if(lower.includes('画面')||lower.includes('细腻')||lower.includes('润色')||lower.includes('生动')) reply = REPLIES.polish;
+    if(ref && ref.type === 'outline'){
+      reply = buildOutlineReply(ref.text, text);
+    } else if(lower.includes('画面')||lower.includes('细腻')||lower.includes('润色')||lower.includes('生动')) reply = REPLIES.polish;
     else if(lower.includes('扩写')||lower.includes('展开')||lower.includes('详细')) reply = REPLIES.expand;
     else reply = REPLIES.default;
-    const actions = ref
-      ? `<button class="mini-btn primary" data-replace="1">替换原文</button>
+    let actions;
+    if(ref && ref.type === 'outline'){
+      actions = `<button class="mini-btn primary" data-apply-outline="1">应用到章纲</button>
          <button class="mini-btn" data-again="1">再改一版</button>
-         <button class="mini-btn" data-copy="1">复制</button>`
-      : `<button class="mini-btn" data-copy="1">复制</button>`;
+         <button class="mini-btn" data-copy="1">复制</button>`;
+    } else if(ref){
+      actions = `<button class="mini-btn primary" data-replace="1">替换原文</button>
+         <button class="mini-btn" data-again="1">再改一版</button>
+         <button class="mini-btn" data-copy="1">复制</button>`;
+    } else {
+      actions = `<button class="mini-btn" data-copy="1">复制</button>`;
+    }
     const m = pushMsg('ai', reply, actions);
-    if(ref){
-      m.querySelector('[data-replace]').onclick = ()=> replaceInReader(ref, reply);
+    if(ref && ref.type === 'outline'){
+      m.querySelector('[data-apply-outline]').onclick = ()=> applyOutlineEdit(ref, reply);
+      m.querySelector('[data-again]').onclick = ()=>{ pendingRef = ref; renderAttachArea(); showToast('已重新引用，可继续提要求'); };
+    } else if(ref){
+      m.querySelector('[data-replace]').onclick = ()=> replaceInReader(ref.text, reply);
       m.querySelector('[data-again]').onclick = ()=>{ pendingRef = ref; renderAttachArea(); showToast('已重新引用，可继续提要求'); };
     }
     m.querySelectorAll('[data-copy]').forEach(b=> b.onclick = ()=>{ navigator.clipboard?.writeText(reply); showToast('已复制'); });
