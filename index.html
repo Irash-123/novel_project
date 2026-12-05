@@ -18,6 +18,9 @@
     --sidebar-alpha: .64;
     --reader-alpha: .80;
     --chat-alpha: .64;
+    --sidebar-blur: 11.5px;
+    --reader-blur: 16px;
+    --chat-blur: 11.5px;
     --panel: rgba(var(--panel-rgb), var(--panel-alpha));
     --panel-solid: rgba(var(--panel-solid-rgb), var(--panel-solid-alpha));
   }
@@ -26,35 +29,35 @@
     --accent:#ff8a5c; --accent-2:#f6b26b;
     --panel-rgb:255,252,247; --panel-solid-rgb:255,252,247;
     --text:#2e2418; --text-muted:#8a7560; --border:rgba(140,100,60,.20);
-    --overlay:rgba(255,225,190,.15); --chip:rgba(255,255,255,.55);
+    --overlay:rgba(255,225,190,.08); --chip:rgba(255,255,255,.55);
   }
   [data-theme="hogwarts"]{
     --bg: url(assets/theme-hogwarts.jpg?v=2);
     --accent:#d4af6a; --accent-2:#8a7bd4;
     --panel-rgb:30,28,48; --panel-solid-rgb:28,26,46;
     --text:#ece6d6; --text-muted:#a79ec0; --border:rgba(212,175,106,.28);
-    --overlay:rgba(20,16,40,.26); --chip:rgba(255,255,255,.08);
+    --overlay:rgba(20,16,40,.15); --chip:rgba(255,255,255,.08);
   }
   [data-theme="flowers"]{
     --bg: url(assets/theme-flowers.jpg?v=2);
     --accent:#e879a6; --accent-2:#b388eb;
     --panel-rgb:255,250,252; --panel-solid-rgb:255,250,252;
     --text:#3a2330; --text-muted:#9a7a8c; --border:rgba(200,120,160,.22);
-    --overlay:rgba(255,215,230,.16); --chip:rgba(255,255,255,.55);
+    --overlay:rgba(255,215,230,.08); --chip:rgba(255,255,255,.55);
   }
   [data-theme="snow"]{
     --bg: url(assets/theme-snow.jpg?v=2);
     --accent:#7fb3d5; --accent-2:#9ad1c8;
     --panel-rgb:245,250,255; --panel-solid-rgb:248,252,255;
     --text:#1f2d3d; --text-muted:#6b7f93; --border:rgba(120,160,200,.25);
-    --overlay:rgba(200,225,245,.14); --chip:rgba(255,255,255,.55);
+    --overlay:rgba(200,225,245,.07); --chip:rgba(255,255,255,.55);
   }
   [data-theme="mountain"]{
     --bg: url(assets/theme-mountain.jpg?v=2);
     --accent:#5eb8a3; --accent-2:#7fb069;
     --panel-rgb:248,252,250; --panel-solid-rgb:250,253,251;
     --text:#1e2f2a; --text-muted:#6a8278; --border:rgba(90,150,130,.25);
-    --overlay:rgba(200,230,215,.15); --chip:rgba(255,255,255,.55);
+    --overlay:rgba(200,230,215,.08); --chip:rgba(255,255,255,.55);
   }
 
   *{box-sizing:border-box;margin:0;padding:0}
@@ -96,11 +99,11 @@
 
   /* ============ 工作区三栏 ============ */
   .workspace{position:relative;z-index:3;display:flex;height:calc(100vh - 58px);gap:12px;padding:12px}
-  .sidebar{width:270px;flex-shrink:0;background:rgba(var(--panel-rgb),var(--sidebar-alpha));backdrop-filter:blur(18px);border:1px solid var(--border);
+  .sidebar{width:270px;flex-shrink:0;background:rgba(var(--panel-rgb),var(--sidebar-alpha));backdrop-filter:blur(var(--sidebar-blur));border:1px solid var(--border);
     border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-sm)}
-  .reader{flex:1;min-width:0;background:rgba(var(--panel-solid-rgb),var(--reader-alpha));backdrop-filter:blur(20px);border:1px solid var(--border);
+  .reader{flex:1;min-width:0;background:rgba(var(--panel-solid-rgb),var(--reader-alpha));backdrop-filter:blur(var(--reader-blur));border:1px solid var(--border);
     border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-sm)}
-  .chat{width:380px;flex-shrink:0;background:rgba(var(--panel-rgb),var(--chat-alpha));backdrop-filter:blur(18px);border:1px solid var(--border);
+  .chat{width:380px;flex-shrink:0;background:rgba(var(--panel-rgb),var(--chat-alpha));backdrop-filter:blur(var(--chat-blur));border:1px solid var(--border);
     border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-sm)}
 
   /* ============ 左栏 ============ */
@@ -647,12 +650,14 @@ document.getElementById('closeDrawer').onclick = closeDrawer;
 mask.onclick = closeDrawer;
 
 /* 分区透明度调节 */
-function bindAlphaRange(rangeId, valId, cssVar, defaultVal, storageKey){
+function bindAlphaRange(rangeId, valId, alphaVar, blurVar, baseBlur, defaultVal, storageKey){
   const range = document.getElementById(rangeId);
   const val = document.getElementById(valId);
   function apply(t){
     const v = Math.max(0, Math.min(100, Number(t) || 0));
-    document.documentElement.style.setProperty(cssVar, (1 - v / 100).toFixed(2));
+    const alpha = 1 - v / 100;
+    document.documentElement.style.setProperty(alphaVar, alpha.toFixed(2));
+    document.documentElement.style.setProperty(blurVar, (baseBlur * alpha).toFixed(1) + 'px');
     val.textContent = v + '%';
     range.value = v;
   }
@@ -667,9 +672,9 @@ function bindAlphaRange(rangeId, valId, cssVar, defaultVal, storageKey){
   }catch(e){}
   apply(saved);
 }
-bindAlphaRange('alphaSide', 'alphaSideVal', '--sidebar-alpha', 36, 'moxu-alpha-side');
-bindAlphaRange('alphaReader', 'alphaReaderVal', '--reader-alpha', 20, 'moxu-alpha-reader');
-bindAlphaRange('alphaChat', 'alphaChatVal', '--chat-alpha', 36, 'moxu-alpha-chat');
+bindAlphaRange('alphaSide', 'alphaSideVal', '--sidebar-alpha', '--sidebar-blur', 18, 36, 'moxu-alpha-side');
+bindAlphaRange('alphaReader', 'alphaReaderVal', '--reader-alpha', '--reader-blur', 20, 20, 'moxu-alpha-reader');
+bindAlphaRange('alphaChat', 'alphaChatVal', '--chat-alpha', '--chat-blur', 18, 36, 'moxu-alpha-chat');
 
 /* 写作风格：可选可不选，可自定义 */
 const styleTags = document.getElementById('styleTags');
