@@ -399,7 +399,6 @@
       <div class="add-menu" id="addMenu">
         <button data-add="kb">📚 添加知识库</button>
         <button data-add="skill">⚡ 添加 Skill</button>
-        <button data-add="outline">📋 引用章纲</button>
         <button data-add="file">📎 上传文件</button>
       </div>
       <div class="picker-menu" id="pickerMenu"></div>
@@ -1388,8 +1387,7 @@ document.addEventListener('mouseup', (e)=>{
           text,
           range: range.cloneRange(),
           type,
-          n: type === 'outline' ? (itemEl ? +itemEl.dataset.gen : currentChapter) : currentChapter,
-          mode: 'text'
+          n: type === 'outline' ? (itemEl ? +itemEl.dataset.gen : currentChapter) : currentChapter
         };
         selPop.style.left = (rect.left + rect.width/2 - 60) + 'px';
         selPop.style.top = (rect.top - 40) + 'px';
@@ -1408,8 +1406,7 @@ selPop.onclick = ()=>{
   pendingRef = {
     text: currentSelection.text,
     type: currentSelection.type,
-    n: currentSelection.n,
-    mode: currentSelection.mode
+    n: currentSelection.n
   };
   renderAttachArea();
   document.getElementById('chatInput').focus();
@@ -1469,9 +1466,6 @@ addMenu.querySelectorAll('[data-add]').forEach(btn=>{
     if(type === 'file'){
       addMenu.classList.remove('open');
       chatFile.click();
-    } else if(type === 'outline'){
-      addMenu.classList.remove('open');
-      attachOutlineRef();
     } else {
       openPicker(type);
     }
@@ -1515,18 +1509,6 @@ chatFile.onchange = (e)=>{
   e.target.value = '';
 };
 
-/* 引用当前章纲到对话 */
-function attachOutlineRef(){
-  const book = getBook();
-  const o = book.outline.find(x=>x.n===currentChapter) || book.outline[0];
-  if(!o){ showToast('本书还没有章纲'); return; }
-  currentChapter = o.n;
-  pendingRef = { text:`${o.title}：${o.desc}`, type:'outline', n:o.n, mode:'entry' };
-  renderAttachArea();
-  chatInput.focus();
-  showToast(`已引用第 ${o.n} 章章纲`);
-}
-
 /* 模拟根据要求改写章纲 */
 function buildOutlineReply(text, instruction){
   const ins = instruction || '';
@@ -1547,12 +1529,6 @@ function applyOutlineEdit(ref, newText){
   if(!clean) return;
   let changed = false;
   function applyTo(o){
-    if(ref.mode === 'entry'){
-      const m = clean.match(/^(.+?)[：:]\s*([\s\S]+)$/);
-      if(m){ o.title = m[1].trim(); o.desc = m[2].trim(); }
-      else o.desc = clean;
-      return true;
-    }
     if(o.title.includes(ref.text)){ o.title = o.title.replace(ref.text, clean); return true; }
     if(o.desc.includes(ref.text)){ o.desc = o.desc.replace(ref.text, clean); return true; }
     return false;
