@@ -446,9 +446,9 @@
       <h3>界面</h3>
       <div class="cfg-card">
         <div class="row"><b>面板透明度</b><span class="badge" id="alphaVal">36%</span></div>
-        <div class="range-row"><input type="range" id="alphaRange" min="0" max="60" step="1" value="36"></div>
-        <div class="range-scale"><span>更实</span><span>更透</span></div>
-        <p style="margin-top:8px">数值越大，壁纸越明显；设置会自动保存。</p>
+        <div class="range-row"><input type="range" id="alphaRange" min="0" max="100" step="1" value="36"></div>
+        <div class="range-scale"><span>更实</span><span>全透</span></div>
+        <p style="margin-top:8px">数值越大，壁纸越明显；过高可能影响文字可读性，设置会自动保存。</p>
       </div>
     </div>
 
@@ -636,7 +636,7 @@ mask.onclick = closeDrawer;
 const alphaRange = document.getElementById('alphaRange');
 const alphaVal = document.getElementById('alphaVal');
 function applyPanelAlpha(t){
-  const v = Math.max(0, Math.min(60, Number(t) || 0));
+  const v = Math.max(0, Math.min(100, Number(t) || 0));
   const panel = 1 - v / 100;
   const solid = Math.min(1, panel + 0.16);
   const root = document.documentElement;
