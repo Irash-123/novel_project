@@ -1288,6 +1288,8 @@ function renderOutline(book){
   readerBody.querySelectorAll('.outline-item').forEach(el=>{
     const n = +el.dataset.gen;
     el.onclick = ()=>{
+      const sel = window.getSelection();
+      if(sel && !sel.isCollapsed && sel.rangeCount && el.contains(sel.anchorNode) && el.contains(sel.focusNode)) return;
       goChapter(n);
       showToast(`已跳转到第 ${n} 章`);
     };
