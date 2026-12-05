@@ -1157,30 +1157,37 @@ importConfirmBtn.onclick = ()=>{
   showToast(`已导入《${title}》：${outline.length} 章`);
 };
 
-/* ============ 章纲 / 章节 联动渲染 ============ */
+/* ============ 章纲 / 正文 左侧联动 ============ */
 function renderTree(){
   const book = getBook();
-  let html = `<div class="tree-label">章纲 / 章节</div>
-    <div class="tree-node ${currentTab==='outline'?'active':''}" data-view="outline">
-      <span>📋</span> 章纲 <span class="tag">${book.outline.length} 条</span>
-    </div>`;
+  const isOutline = currentTab === 'outline';
+  let html = `<div class="tree-label">${isOutline ? '章纲' : '正文'} · ${book.outline.length} ${isOutline ? '条' : '章'}</div>`;
   if(book.outline.length){
-    html += `<div class="tree-children">` + book.outline.map(o=>`
-      <div class="tree-node ${currentTab==='chapter' && currentChapter===o.n?'active':''}" data-chapter="${o.n}">
-        <span>✦</span> 第${cnNum(o.n)}章 · ${esc(o.title)}
-        <span class="tag ${o.status==='已定稿'||o.status==='草稿'?'done':''}">${esc(o.status||'待写')}</span>
-      </div>`).join('') + `</div>`;
+    html += book.outline.map(o=>{
+      const hasBody = !!book.chapters[o.n];
+      const tagText = isOutline ? (o.status || '待写') : (hasBody ? '有正文' : '待写');
+      const done = isOutline ? (o.status === '已定稿' || o.status === '草稿') : hasBody;
+      return `<div class="tree-node ${currentChapter===o.n?'active':''}" data-chapter="${o.n}">
+        <span>${isOutline ? '📋' : '✦'}</span> 第${cnNum(o.n)}章 · ${esc(o.title)}
+        <span class="tag ${done?'done':''}">${esc(tagText)}</span>
+      </div>`;
+    }).join('');
   } else {
-    html += `<div class="mini-empty" style="margin:8px 6px">还没有章纲</div>`;
+    html += `<div class="mini-empty" style="margin:8px 6px">还没有${isOutline ? '章纲' : '正文'}</div>`;
   }
   treeEl.innerHTML = html;
 
   treeEl.querySelectorAll('.tree-node').forEach(node=>{
     node.onclick = ()=>{
-      if(node.dataset.view === 'outline'){
-        switchTab('outline');
-      } else if(node.dataset.chapter){
-        goChapter(+node.dataset.chapter);
+      const n = +node.dataset.chapter;
+      if(isOutline){
+        currentChapter = n;
+        currentTab = 'outline';
+        syncTabs();
+        renderTree();
+        renderReader();
+      } else {
+        goChapter(n);
       }
     };
   });
@@ -1240,7 +1247,7 @@ function renderChapter(book){
 
 function switchTab(tab){
   const book = getBook();
-  if(tab === 'chapter' && !currentChapter && book.outline.length){
+  if(!currentChapter && book.outline.length){
     currentChapter = book.outline[0].n;
   }
   currentTab = tab;
