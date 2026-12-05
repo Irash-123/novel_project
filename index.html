@@ -99,6 +99,7 @@
   /* ============ 左栏 ============ */
   .side-head{padding:14px 14px 8px;font-size:12px;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
   .side-head .head-add{width:26px;height:26px;font-size:14px}
+  .head-actions{display:flex;gap:6px}
   .new-book-row{display:none;gap:6px;padding:0 12px 10px}
   .new-book-row.show{display:flex}
   .new-book-row input{flex:1;min-width:0;padding:7px 9px;border:1px solid var(--border);border-radius:7px;
@@ -265,6 +266,45 @@
   .hint-note{font-size:11px;color:var(--text-muted);line-height:1.6;background:var(--chip);border:1px dashed var(--border);border-radius:8px;padding:10px;margin-top:8px}
   .mini-empty{font-size:11.5px;color:var(--text-muted);padding:16px 10px;text-align:center;border:1px dashed var(--border);border-radius:8px}
 
+  /* ============ 导入书本弹窗 ============ */
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:120;display:none;backdrop-filter:blur(2px)}
+  .modal-mask.open{display:block}
+  .import-modal{position:fixed;z-index:121;left:50%;top:50%;transform:translate(-50%,-47%);width:560px;max-width:94vw;max-height:88vh;
+    background:var(--panel-solid);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);
+    display:none;flex-direction:column;overflow:hidden;backdrop-filter:blur(22px)}
+  .import-modal.open{display:flex;animation:modalPop .18s ease}
+  @keyframes modalPop{from{opacity:0;transform:translate(-50%,-45%) scale(.98)}to{opacity:1;transform:translate(-50%,-47%) scale(1)}}
+  .import-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .import-head b{font-size:16px}
+  .import-body{padding:16px 20px;overflow-y:auto}
+  .import-drop{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px;border:1.5px dashed var(--border);
+    border-radius:12px;cursor:pointer;background:var(--chip);text-align:center;margin-bottom:12px;transition:.15s}
+  .import-drop:hover{border-color:var(--accent)}
+  .import-drop .drop-icon{font-size:24px;color:var(--accent);line-height:1}
+  .import-drop b{font-size:13.5px}
+  .import-drop span{font-size:11px;color:var(--text-muted)}
+  .import-name{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--panel-solid);
+    color:var(--text);font-size:13px;outline:none;font-family:var(--sans);margin-bottom:10px}
+  .import-name:focus{border-color:var(--accent)}
+  .import-text{width:100%;min-height:140px;max-height:260px;resize:vertical;padding:10px 12px;border:1px solid var(--border);
+    border-radius:9px;background:var(--panel-solid);color:var(--text);font-size:12.5px;line-height:1.65;outline:none;
+    font-family:var(--sans)}
+  .import-text:focus{border-color:var(--accent)}
+  .import-hint{font-size:11px;color:var(--text-muted);line-height:1.7;background:var(--chip);border:1px dashed var(--border);
+    border-radius:8px;padding:10px 12px;margin-top:10px;white-space:pre-wrap;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .import-preview{margin-top:12px}
+  .import-preview .pv-head{font-size:13px;font-weight:600;margin-bottom:8px}
+  .import-preview .pv-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;background:var(--chip);
+    font-size:12px;margin-bottom:4px}
+  .import-preview .pv-item span{width:20px;height:20px;border-radius:6px;background:var(--accent-soft,rgba(0,0,0,.06));
+    color:var(--accent);display:grid;place-items:center;font-size:10px;font-weight:700;flex-shrink:0}
+  .import-preview .pv-item i{margin-left:auto;font-style:normal;font-size:10px;color:var(--accent);flex-shrink:0}
+  .import-preview .pv-item i.pending{color:var(--text-muted)}
+  .import-preview .pv-more{font-size:11px;color:var(--text-muted);padding:4px 8px}
+  .import-foot{display:flex;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--border)}
+  .import-foot #importStatus{font-size:11px;color:var(--text-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .import-foot .mini-btn:disabled{opacity:.45;cursor:not-allowed}
+
   ::-webkit-scrollbar{width:8px;height:8px}
   ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
   ::-webkit-scrollbar-track{background:transparent}
@@ -297,7 +337,12 @@
 <main class="workspace">
   <!-- 左栏 -->
   <aside class="sidebar">
-    <div class="side-head">书架 <button class="icon-btn head-add" id="addBookBtn" title="新建作品">+</button></div>
+    <div class="side-head">书架
+      <div class="head-actions">
+        <button class="icon-btn head-add" id="importBookBtn" title="导入文档成书">⇪</button>
+        <button class="icon-btn head-add" id="addBookBtn" title="新建作品">+</button>
+      </div>
+    </div>
     <div class="new-book-row" id="newBookRow">
       <input id="newBookName" placeholder="输入作品名，回车创建" maxlength="20">
       <button id="confirmBookBtn">创建</button>
@@ -351,6 +396,39 @@
 
 <!-- toast -->
 <div class="toast" id="toast"></div>
+
+<!-- 导入书本 -->
+<div class="modal-mask" id="importMask"></div>
+<div class="import-modal" id="importModal">
+  <div class="import-head"><b>导入书本</b><button class="icon-btn" id="closeImport" style="width:32px;height:32px">✕</button></div>
+  <div class="import-body">
+    <label class="import-drop">
+      <input type="file" id="bookFile" hidden accept=".txt,.md,.markdown,.docx">
+      <span class="drop-icon">⇪</span>
+      <b>选择文档</b>
+      <span>支持 .txt / .md / .docx，也可以直接把内容粘贴到下面</span>
+    </label>
+    <input class="import-name" id="importBookName" placeholder="书名（自动识别，可修改）" maxlength="30">
+    <textarea class="import-text" id="importText" placeholder="粘贴包含章纲和正文的文档内容…"></textarea>
+    <div class="import-hint">格式示例：
+【章纲】
+1. 初临学院：少女抵达学院，邂逅学长。
+2. 室友：与苏晓成为室友。
+
+【正文】
+第一章 初临学院
+九月的风穿过星尘山脉……
+第二章 室友
+风铃宿舍在学院最东侧……</div>
+    <div class="import-preview" id="importPreview"></div>
+  </div>
+  <div class="import-foot">
+    <span id="importStatus">等待文档…</span>
+    <div class="spacer"></div>
+    <button class="mini-btn" id="cancelImport">取消</button>
+    <button class="mini-btn primary" id="confirmImport" disabled>导入书本</button>
+  </div>
+</div>
 
 <!-- 设置抽屉 -->
 <div class="drawer-mask" id="drawerMask"></div>
@@ -677,6 +755,336 @@ newBookName.addEventListener('keydown', (e)=>{
   if(e.key === 'Enter') createBook();
   if(e.key === 'Escape') newBookRow.classList.remove('show');
 });
+
+/* ============ 导入书本：文档解析 ============ */
+const importMask = document.getElementById('importMask');
+const importModal = document.getElementById('importModal');
+const importText = document.getElementById('importText');
+const importBookName = document.getElementById('importBookName');
+const importPreview = document.getElementById('importPreview');
+const importStatus = document.getElementById('importStatus');
+const importConfirmBtn = document.getElementById('confirmImport');
+const bookFile = document.getElementById('bookFile');
+
+let importParsed = null;
+let importTimer = null;
+let mammothLoading = null;
+
+const CHAPTER_RE = /^#{0,4}\s*(?:第\s*([一二三四五六七八九十百零两0-9]+)\s*[章回]|Chapter\s*(\d+))\s*[·、:：.\-—｜|]?\s*(.*)$/i;
+const OUTLINE_MARK_RE = /^#{0,4}\s*[【\[（(]?\s*(?:章纲|大纲|章节大纲|目录|outline)\s*[】\]）)]?\s*[：:]?\s*$/i;
+const BODY_MARK_RE = /^#{0,4}\s*[【\[（(]?\s*(?:正文|章节正文|正文内容|全文|body)\s*[】\]）)]?\s*[：:]?\s*$/i;
+const SECTION_RE = /^#{0,4}\s*[【\[（(]?\s*(?:章纲|大纲|章节大纲|目录|outline|正文|章节正文|正文内容|全文|body)\s*[】\]）)]?\s*[：:]?\s*$/i;
+
+function randomCover(){
+  return `linear-gradient(135deg,hsl(${Math.floor(Math.random()*360)},60%,62%),hsl(${Math.floor(Math.random()*360)},60%,70%))`;
+}
+
+function cnToInt(str){
+  if(/^\d+$/.test(str)) return parseInt(str, 10);
+  const digits = {'零':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+  let result = 0, unit = 0;
+  for(const ch of str){
+    if(digits[ch] !== undefined) unit = digits[ch];
+    else if(ch === '十'){ result += (unit || 1) * 10; unit = 0; }
+    else if(ch === '百'){ result += (unit || 1) * 100; unit = 0; }
+  }
+  return result + unit;
+}
+
+function splitTitleDesc(text){
+  let m = text.match(/^(.+?)\s*[：:｜|]\s*(.*)$/);
+  if(m) return {title:m[1].trim(), desc:m[2].trim()};
+  m = text.match(/^(.+?)\s*(?:——|—|\s-\s)\s*(.*)$/);
+  if(m) return {title:m[1].trim(), desc:m[2].trim()};
+  return {title:text.trim(), desc:''};
+}
+
+function matchChapter(line){
+  const m = line.match(CHAPTER_RE);
+  if(!m) return null;
+  const n = cnToInt(m[1] || m[2]);
+  const rest = (m[3] || '').trim().replace(/^[·、:：.\-—｜|]\s*/, '');
+  const sd = splitTitleDesc(rest);
+  return n ? {n, title:sd.title || `第${n}章`, desc:sd.desc} : null;
+}
+
+function extractDocTitle(lines){
+  for(let i=0;i<lines.length;i++){
+    const t = lines[i].trim();
+    if(!t) continue;
+    if(matchChapter(t) || SECTION_RE.test(t)) break;
+    let m = t.match(/^#\s+(.+)$/);
+    if(m) return {title:m[1].trim(), lineIndex:i};
+    m = t.match(/^《([^》]+)》/);
+    if(m) return {title:m[1].trim(), lineIndex:i};
+    m = t.match(/^【([^】]+)】/);
+    if(m) return {title:m[1].trim(), lineIndex:i};
+    m = t.match(/^(?:书名|标题|作品名)\s*[：:]\s*(.+)$/);
+    if(m) return {title:m[1].trim(), lineIndex:i};
+    break;
+  }
+  return {title:'', lineIndex:-1};
+}
+
+function parseOutlineLine(line, fallbackN){
+  let t = line.trim();
+  if(!t || SECTION_RE.test(t)) return null;
+  t = t.replace(/^[-*+]\s*/, '').replace(/^>\s*/, '').replace(/^#{1,6}\s*/, '');
+  if(!t) return null;
+  let m = t.match(/^第\s*([一二三四五六七八九十百零两0-9]+)\s*[章回]\s*[·、:：.\-—｜|]?\s*(.*)$/);
+  let n, rest;
+  if(m){
+    n = cnToInt(m[1]);
+    rest = m[2];
+  } else {
+    m = t.match(/^(\d+)\s*[.、)．:：]\s*(.*)$/);
+    if(m){
+      n = +m[1];
+      rest = m[2];
+    } else {
+      m = t.match(/^(.+?)[：:｜|]\s*(.+)$/);
+      if(!m) return null;
+      n = fallbackN;
+      rest = t;
+    }
+  }
+  const sd = splitTitleDesc(rest);
+  if(!sd.title) return null;
+  return {n: n || fallbackN, title:sd.title, desc:sd.desc};
+}
+
+function parseBodyLines(lines){
+  const chapters = [];
+  let cur = null;
+  let autoN = 0;
+  const hasNumbered = lines.some(l => CHAPTER_RE.test(l.trim()) || /^(序章|楔子|引子|尾声|后记)\s*[：:]?/.test(l.trim()));
+
+  lines.forEach(raw=>{
+    const line = raw.trim();
+    if(!line || SECTION_RE.test(line)) return;
+
+    const h = matchChapter(line);
+    if(h){
+      if(cur) chapters.push(cur);
+      cur = {n:h.n, title:h.title, desc:h.desc, body:[]};
+      return;
+    }
+
+    const special = line.match(/^(序章|楔子|引子|尾声|后记)\s*[：:]?\s*(.*)$/);
+    if(special){
+      autoN++;
+      if(cur) chapters.push(cur);
+      const isEnd = special[1] === '尾声' || special[1] === '后记';
+      cur = {
+        n: isEnd ? 9999 + autoN : autoN,
+        title: (special[1] + (special[2] ? ' · ' + special[2] : '')).trim(),
+        desc:'', body:[]
+      };
+      return;
+    }
+
+    const md = line.match(/^#{1,6}\s+(.+)$/);
+    if(md){
+      if(hasNumbered) return;
+      autoN++;
+      if(cur) chapters.push(cur);
+      const sd = splitTitleDesc(md[1].trim());
+      cur = {n:autoN, title:sd.title, desc:sd.desc, body:[]};
+      return;
+    }
+
+    if(cur) cur.body.push(line);
+  });
+  if(cur) chapters.push(cur);
+  return chapters;
+}
+
+function parseBookDoc(raw, fallbackTitle){
+  const lines = raw.replace(/\r\n?/g, '\n').replace(/\uFEFF/g, '').split('\n');
+  const titleInfo = extractDocTitle(lines);
+  const title = titleInfo.title || fallbackTitle || '导入作品';
+
+  const outlineIdx = lines.findIndex(l => OUTLINE_MARK_RE.test(l.trim()));
+  const bodyIdx = lines.findIndex(l => BODY_MARK_RE.test(l.trim()));
+
+  let outlineLines = [];
+  let bodyLines = lines;
+  if(bodyIdx >= 0){
+    bodyLines = lines.slice(bodyIdx + 1);
+    if(outlineIdx >= 0 && outlineIdx < bodyIdx){
+      outlineLines = lines.slice(outlineIdx + 1, bodyIdx);
+    }
+  } else if(outlineIdx >= 0){
+    let end = outlineIdx + 1;
+    while(end < lines.length && lines[end].trim() !== '') end++;
+    outlineLines = lines.slice(outlineIdx + 1, end);
+    const after = lines.slice(end + 1);
+    bodyLines = after.some(l => matchChapter(l)) ? after : lines;
+  }
+
+  if(titleInfo.lineIndex >= 0){
+    const titleLine = lines[titleInfo.lineIndex];
+    bodyLines = bodyLines.filter(l => l !== titleLine);
+  }
+
+  const outlineMap = new Map();
+  outlineLines.forEach((line, i)=>{
+    const item = parseOutlineLine(line, i + 1);
+    if(item) outlineMap.set(item.n, item);
+  });
+
+  let bodyChapters = parseBodyLines(bodyLines);
+  if(!outlineMap.size && !bodyChapters.length){
+    const paras = lines.map(l => l.trim()).filter(l =>
+      l && !SECTION_RE.test(l) && !matchChapter(l) && !/^#{1,6}\s/.test(l)
+    );
+    if(paras.length) bodyChapters = [{n:1, title:'未命名', desc:'', body:paras}];
+  }
+
+  const bodyMap = new Map();
+  bodyChapters.forEach(c=>{ if(!bodyMap.has(c.n)) bodyMap.set(c.n, c); });
+
+  const nums = new Set([...outlineMap.keys(), ...bodyMap.keys()]);
+  if(!nums.size) return {title, outline:[], chapters:{}};
+
+  const outline = [];
+  const chapters = {};
+  [...nums].sort((a,b)=>a-b).forEach((num, i)=>{
+    const o = outlineMap.get(num);
+    const c = bodyMap.get(num);
+    const seq = i + 1;
+    const chTitle = (o && o.title) || (c && c.title) || `第${seq}章`;
+    const desc = (o && o.desc) || (c && c.desc) || (c && c.body[0] ? c.body[0].slice(0, 90) : '');
+    outline.push({
+      n: seq,
+      title: chTitle,
+      desc: desc || '待补充章纲',
+      status: (c && c.body.length) ? '草稿' : '待写'
+    });
+    if(c && c.body.length){
+      chapters[seq] = {
+        title:`第${cnNum(seq)}章 · ${chTitle}`,
+        meta:`导入 · ${nowLabel()}`,
+        body:c.body
+      };
+    }
+  });
+
+  return {title, outline, chapters};
+}
+
+/* ============ 导入书本：弹窗交互 ============ */
+function openImport(){
+  importMask.classList.add('open');
+  importModal.classList.add('open');
+  importBookName.value = '';
+  importText.value = '';
+  importParsed = null;
+  importPreview.innerHTML = '';
+  importStatus.textContent = '等待文档…';
+  importConfirmBtn.disabled = true;
+  setTimeout(()=> importBookName.focus(), 60);
+}
+function closeImport(){
+  importMask.classList.remove('open');
+  importModal.classList.remove('open');
+}
+document.getElementById('importBookBtn').onclick = openImport;
+document.getElementById('closeImport').onclick = closeImport;
+document.getElementById('cancelImport').onclick = closeImport;
+importMask.onclick = closeImport;
+
+function refreshImportPreview(){
+  const raw = importText.value;
+  if(!raw.trim()){
+    importParsed = null;
+    importPreview.innerHTML = '';
+    importStatus.textContent = '等待文档…';
+    importConfirmBtn.disabled = true;
+    return;
+  }
+  const parsed = parseBookDoc(raw, importBookName.value.trim() || '导入作品');
+  importParsed = parsed;
+  const bodyCount = Object.keys(parsed.chapters).length;
+  const shownTitle = importBookName.value.trim() || parsed.title;
+  importStatus.textContent = `识别到 ${parsed.outline.length} 条章纲 · ${bodyCount} 章正文`;
+  importPreview.innerHTML = `<div class="pv-head">《${esc(shownTitle)}》</div>` +
+    parsed.outline.slice(0, 6).map(o=>`
+      <div class="pv-item">
+        <span>${o.n}</span>${esc(o.title)}
+        <i class="${parsed.chapters[o.n] ? '' : 'pending'}">${parsed.chapters[o.n] ? '有正文' : '待写'}</i>
+      </div>`).join('') +
+    (parsed.outline.length > 6 ? `<div class="pv-more">…另有 ${parsed.outline.length - 6} 章</div>` : '');
+  importConfirmBtn.disabled = parsed.outline.length === 0;
+}
+
+importText.addEventListener('input', ()=>{
+  clearTimeout(importTimer);
+  importTimer = setTimeout(refreshImportPreview, 250);
+});
+importBookName.addEventListener('input', refreshImportPreview);
+
+function loadMammoth(){
+  if(window.mammoth) return Promise.resolve(window.mammoth);
+  if(mammothLoading) return mammothLoading;
+  mammothLoading = new Promise((resolve, reject)=>{
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js';
+    s.onload = ()=> window.mammoth ? resolve(window.mammoth) : reject(new Error('mammoth missing'));
+    s.onerror = ()=> reject(new Error('mammoth load failed'));
+    document.head.appendChild(s);
+  }).catch(err=>{ mammothLoading = null; throw err; });
+  return mammothLoading;
+}
+
+bookFile.onchange = async (e)=>{
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+  importStatus.textContent = '正在读取文档…';
+  try{
+    let text;
+    if(/\.docx$/i.test(file.name)){
+      const arrayBuffer = await file.arrayBuffer();
+      const mammoth = await loadMammoth();
+      const result = await mammoth.extractRawText({arrayBuffer});
+      text = result.value;
+    } else {
+      text = await file.text();
+    }
+    importText.value = text;
+    const parsed = parseBookDoc(text, file.name.replace(/\.[^.]+$/, ''));
+    importBookName.value = parsed.title || file.name.replace(/\.[^.]+$/, '');
+    refreshImportPreview();
+    importStatus.textContent = `已读取 ${file.name}`;
+  }catch(err){
+    importStatus.textContent = '读取失败，请另存为 .txt / .md 或直接粘贴文本';
+    showToast('文档解析失败，可直接粘贴文本导入');
+  }
+};
+
+importConfirmBtn.onclick = ()=>{
+  if(!importParsed || !importParsed.outline.length) return;
+  const title = importBookName.value.trim() || importParsed.title || '导入作品';
+  const id = 'b' + Date.now();
+  const outline = importParsed.outline.map((o, i)=>({...o, n:i + 1}));
+  const chapters = {};
+  outline.forEach(o=>{
+    const c = importParsed.chapters[o.n];
+    if(c) chapters[o.n] = c;
+  });
+  BOOKS.push({id, title, status:'已导入', cover:randomCover(), outline, chapters});
+  closeImport();
+  currentBookId = id;
+  currentChapter = outline.length ? outline[0].n : null;
+  currentTab = outline.length ? 'chapter' : 'outline';
+  topBookTitle.textContent = title;
+  renderBookList();
+  syncTabs();
+  renderTree();
+  renderReader();
+  showToast(`已导入《${title}》：${outline.length} 章`);
+};
 
 /* ============ 章纲 / 章节 联动渲染 ============ */
 function renderTree(){
