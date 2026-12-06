@@ -411,6 +411,7 @@
     </button>
     <div class="theme-menu" id="themeMenu"></div>
   </div>
+  <button class="icon-btn" id="cloudBtn" title="云同步">☁</button>
   <button class="icon-btn" id="settingsBtn" title="设置">⚙</button>
 </header>
 
@@ -520,6 +521,40 @@
 <div class="drawer" id="drawer">
   <div class="drawer-head"><b>设置</b><button class="icon-btn" id="closeDrawer" style="width:32px;height:32px">✕</button></div>
   <div class="drawer-body">
+    <div class="cfg-group" id="cloudGroup">
+      <h3>云同步</h3>
+      <div class="cfg-card">
+        <div class="row"><b>账号</b><span class="badge" id="cloudBadge">未配置</span></div>
+        <p id="cloudHint">登录后，作品与设置会同步到云端，换设备用同一邮箱即可恢复。</p>
+
+        <div id="cloudUnconfigured" style="display:none">
+          <p class="hint-note">尚未配置云端：在 assets/supabase-config.js 中填入 Project URL 与 anon key，刷新页面即可启用。</p>
+        </div>
+
+        <div id="cloudSignedOut" style="display:none">
+          <span class="field"><label>邮箱</label><input id="cloudEmail" type="email" placeholder="you@example.com" autocomplete="email"></span>
+          <div class="backup-row" style="margin-top:10px">
+            <button class="mini-btn primary" id="cloudSendLink">发送登录邮件</button>
+          </div>
+          <div id="cloudOtpRow" style="display:none;margin-top:10px">
+            <span class="field"><label>或输入邮件中的 6 位验证码</label><input id="cloudOtp" inputmode="numeric" maxlength="6" placeholder="123456"></span>
+            <div class="backup-row" style="margin-top:10px">
+              <button class="mini-btn" id="cloudVerifyOtp">验证码登录</button>
+            </div>
+          </div>
+          <p class="hint-note" id="cloudAuthMsg"></p>
+        </div>
+
+        <div id="cloudSignedIn" style="display:none">
+          <p class="hint-note" id="cloudEmailShow"></p>
+          <p class="hint-note">账号已就绪。数据同步引擎将在下一步接入，当前不会上传任何内容。</p>
+          <div class="backup-row" style="margin-top:10px">
+            <button class="mini-btn" id="cloudSignOut">退出登录</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="cfg-group">
       <h3>界面 · 分区透明度</h3>
       <div class="cfg-card">
@@ -597,6 +632,8 @@
   </div>
 </div>
 
+<script src="assets/supabase-config.js"></script>
+<script src="assets/supabase.js"></script>
 <script>
 /* ============ 常量 ============ */
 const THEMES = [
@@ -2241,6 +2278,65 @@ function showToast(msg){
   clearTimeout(toastTimer);
   toastTimer = setTimeout(()=> toast.classList.remove('show'), 2200);
 }
+
+/* ============ 云同步：Supabase 客户端 + 邮箱登录 ============ */
+const CLOUD_CFG = (window.MOXU_SUPABASE || {});
+const cloudConfigured = !!(CLOUD_CFG.url && CLOUD_CFG.anonKey &&
+  window.supabase && typeof window.supabase.createClient === 'function');
+let sb = null, cloudSession = null;
+if(cloudConfigured){
+  try{ sb = window.supabase.createClient(CLOUD_CFG.url, CLOUD_CFG.anonKey); }
+  catch(e){ console.warn('[云同步] 初始化失败', e); }
+}
+function renderCloud(session){
+  cloudSession = session || null;
+  const on = !!sb;
+  document.getElementById('cloudBadge').textContent = !on ? '未配置' : (session ? '已登录' : '未登录');
+  document.getElementById('cloudUnconfigured').style.display = on ? 'none' : 'block';
+  document.getElementById('cloudSignedOut').style.display = (on && !session) ? 'block' : 'none';
+  document.getElementById('cloudSignedIn').style.display = (on && session) ? 'block' : 'none';
+  if(session) document.getElementById('cloudEmailShow').textContent =
+    '当前账号：' + ((session.user && session.user.email) || '');
+}
+if(sb){
+  sb.auth.getSession().then(({data})=> renderCloud(data && data.session)).catch(()=> renderCloud(null));
+  sb.auth.onAuthStateChange((_evt, session)=> renderCloud(session));
+} else {
+  renderCloud(null);
+}
+function cloudMsg(t){ const m = document.getElementById('cloudAuthMsg'); if(m) m.textContent = t || ''; }
+document.getElementById('cloudSendLink').onclick = async ()=>{
+  if(!sb) return;
+  const email = (document.getElementById('cloudEmail').value || '').trim();
+  if(!email){ cloudMsg('请先输入邮箱'); return; }
+  cloudMsg('发送中…');
+  const redirectTo = location.origin + location.pathname;
+  const {error} = await sb.auth.signInWithOtp({ email, options:{ emailRedirectTo: redirectTo, shouldCreateUser: true } });
+  if(error){ cloudMsg('发送失败：' + error.message); return; }
+  document.getElementById('cloudOtpRow').style.display = 'block';
+  cloudMsg('登录邮件已发送：点邮件里的链接即可登录；若邮件含 6 位验证码，也可在下方直接输入。');
+};
+document.getElementById('cloudVerifyOtp').onclick = async ()=>{
+  if(!sb) return;
+  const email = (document.getElementById('cloudEmail').value || '').trim();
+  const token = (document.getElementById('cloudOtp').value || '').trim();
+  if(!email || !token){ cloudMsg('请填写邮箱和验证码'); return; }
+  cloudMsg('验证中…');
+  const {data, error} = await sb.auth.verifyOtp({ email, token, type:'email' });
+  if(error){ cloudMsg('验证失败：' + error.message); return; }
+  cloudMsg('');
+  showToast('已登录：' + ((data.user && data.user.email) || email));
+};
+document.getElementById('cloudSignOut').onclick = async ()=>{
+  if(!sb) return;
+  await sb.auth.signOut();
+  showToast('已退出云同步');
+};
+document.getElementById('cloudBtn').onclick = ()=>{
+  openDrawer();
+  const g = document.getElementById('cloudGroup');
+  if(g && g.scrollIntoView) g.scrollIntoView({block:'start'});
+};
 
 /* ============ 启动：从本地存储加载 ============ */
 function fallbackInit(){
