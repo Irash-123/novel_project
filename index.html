@@ -629,6 +629,9 @@
             </div>
           </div>
           <p class="hint-note" id="cloudAuthMsg"></p>
+          <div class="backup-row" style="margin-top:8px">
+            <button class="mini-btn" id="cloudRecheck">已点邮件？重新检测登录</button>
+          </div>
         </div>
 
         <div id="cloudSignedIn" style="display:none">
@@ -2375,7 +2378,9 @@ let cloudUserId = null, cloudState = null, cloudPendingRemote = null;
 let cloudSyncTimer = null, cloudRetryDelay = 5000, cloudAuthToken = 0;
 let cloudStatus = 'idle', cloudStatusDetail = '';
 if(cloudConfigured){
-  try{ sb = window.supabase.createClient(CLOUD_CFG.url, CLOUD_CFG.anonKey); }
+  try{ sb = window.supabase.createClient(CLOUD_CFG.url, CLOUD_CFG.anonKey, {
+    auth:{ flowType:'pkce', detectSessionInUrl:true, persistSession:true, autoRefreshToken:true }
+  }); }
   catch(e){ console.warn('[云同步] 初始化失败', e); }
 }
 function cloudUid(prefix){
@@ -2729,6 +2734,7 @@ function renderCloud(session){
   document.getElementById('cloudSignedIn').style.display = (sb && session) ? 'block' : 'none';
   if(session) document.getElementById('cloudEmailShow').textContent =
     '当前账号：' + ((session.user && session.user.email) || '') + '。仅同步文本与设置，不上传知识库原文件。';
+  if(session && previousId !== userId) setTimeout(()=>showToast('云同步已登录：' + ((session.user && session.user.email) || '')), 0);
   if(!session){
     cloudAuthToken++; cloudUserId = null; cloudState = null; cloudPendingRemote = null;
     clearTimeout(cloudSyncTimer); cloudStatus = 'idle';
@@ -2877,11 +2883,54 @@ document.getElementById('cloudSyncNowBtn').onclick = ()=>cloudSyncNow();
 window.addEventListener('online', ()=>{ if(cloudSession){ cloudStatus = 'idle'; cloudScheduleSync(300); } });
 window.addEventListener('offline', ()=>{ if(cloudSession){ cloudStatus = 'offline'; cloudUpdateUI(); } });
 
+const cloudAuthHint = (()=>{
+  try{
+    const q = new URLSearchParams(location.search || '');
+    const h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+    return {code:q.get('code'), token:h.get('access_token') || q.get('access_token')};
+  }catch(e){ return {}; }
+})();
 if(sb){
-  sb.auth.getSession().then(({data})=> renderCloud(data && data.session)).catch(()=>renderCloud(null));
+  sb.auth.getSession().then(({data})=>{
+    const session = data && data.session;
+    renderCloud(session);
+    if(!session && (cloudAuthHint.code || cloudAuthHint.token)){
+      setTimeout(()=>cloudMsg('已收到登录回调，但未能建立会话。请在同一浏览器重新发送登录邮件后再打开链接。'), 900);
+    }
+  }).catch(()=>renderCloud(null));
   sb.auth.onAuthStateChange((_evt, session)=>{ setTimeout(()=>renderCloud(session), 0); });
 }else renderCloud(null);
 function cloudMsg(t){ const m = document.getElementById('cloudAuthMsg'); if(m) m.textContent = t || ''; }
+/* 登录链接返回时若被邮箱/浏览器拦截，把原因显示出来 */
+(function cloudAuthDiagnostics(){
+  let params;
+  try{
+    params = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+    if(!params.get('error') && !params.get('error_description')){
+      params = new URLSearchParams(location.search || '');
+    }
+  }catch(e){ return; }
+  const desc = params.get('error_description') || params.get('error');
+  if(!desc) return;
+  const msg = decodeURIComponent(String(desc).replace(/\+/g, ' '));
+  setTimeout(()=>{
+    cloudMsg('登录链接未生效：' + msg + '。请重新发送登录邮件，并在当前浏览器打开链接。');
+    showToast('登录链接未生效，请重新发送');
+  }, 600);
+})();
+document.getElementById('cloudRecheck').onclick = async ()=>{
+  if(!sb) return;
+  cloudMsg('检测中…');
+  const {data} = await sb.auth.getSession();
+  const session = data && data.session;
+  if(session){
+    cloudMsg('');
+    renderCloud(session);
+    showToast('已登录：' + ((session.user && session.user.email) || ''));
+  }else{
+    cloudMsg('仍未检测到登录：请确认链接是在当前浏览器打开；也可重新发送登录邮件后再试。');
+  }
+};
 document.getElementById('cloudSendLink').onclick = async ()=>{
   if(!sb) return;
   const email = (document.getElementById('cloudEmail').value || '').trim();
