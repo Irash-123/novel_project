@@ -817,8 +817,15 @@ const DEFAULT_SKILLS = [
 const WELCOME_MSG = {role:'ai', text:'你好～选中正文或章纲中的任意文字，点「自由对话」就能针对它修改。也可以直接在这里聊想法，或点左下角「＋」添加知识库、Skill 和文件。', ref:null};
 
 /* ============ 工具 ============ */
-const CN_NUM = ['零','一','二','三','四','五','六','七','八','九','十'];
-function cnNum(n){ return CN_NUM[n] || n; }
+const CN_DIGITS = ['零','一','二','三','四','五','六','七','八','九'];
+function cnNum(n){
+  n = +n;
+  if(!isFinite(n) || n < 0) return n;
+  if(n < 10) return CN_DIGITS[n];
+  if(n < 20) return '十' + (n % 10 ? CN_DIGITS[n % 10] : '');
+  if(n < 100) return CN_DIGITS[Math.floor(n/10)] + '十' + (n % 10 ? CN_DIGITS[n % 10] : '');
+  return n;
+}
 function esc(s){
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -1541,7 +1548,7 @@ let importParsed = null;
 let importTimer = null;
 let mammothLoading = null;
 
-const CHAPTER_RE = /^#{0,4}\s*(?:第\s*([一二三四五六七八九十百零两0-9]+)\s*[章回]|Chapter\s*(\d+))\s*[·、:：.\-—｜|]?\s*(.*)$/i;
+const CHAPTER_RE = /^#{0,4}\s*(?:[-*+>]\s*)?(?:第\s*([一二三四五六七八九十百零两0-9]+)\s*[章回]|Chapter\s*(\d+))\s*[·、:：.\-—｜|・•‧]?\s*(.*)$/i;
 const OUTLINE_MARK_RE = /^#{0,4}\s*[【\[（(]?\s*(?:章纲|大纲|章节大纲|目录|outline)\s*[】\]）)]?\s*[：:]?\s*$/i;
 const BODY_MARK_RE = /^#{0,4}\s*[【\[（(]?\s*(?:正文|章节正文|正文内容|全文|body)\s*[】\]）)]?\s*[：:]?\s*$/i;
 const SECTION_RE = /^#{0,4}\s*[【\[（(]?\s*(?:章纲|大纲|章节大纲|目录|outline|正文|章节正文|正文内容|全文|body)\s*[】\]）)]?\s*[：:]?\s*$/i;
@@ -1571,7 +1578,7 @@ function matchChapter(line){
   const m = line.match(CHAPTER_RE);
   if(!m) return null;
   const n = cnToInt(m[1] || m[2]);
-  const rest = (m[3] || '').trim().replace(/^[·、:：.\-—｜|]\s*/, '');
+  const rest = (m[3] || '').trim().replace(/^[·、:：.\-—｜|・•‧]\s*/, '');
   const sd = splitTitleDesc(rest);
   return n ? {n, title:sd.title || `第${n}章`, desc:sd.desc} : null;
 }
@@ -1592,39 +1599,70 @@ function extractDocTitle(lines){
   }
   return {title:'', lineIndex:-1};
 }
-function parseOutlineLine(line, fallbackN){
-  let t = line.trim();
-  if(!t || SECTION_RE.test(t)) return null;
-  t = t.replace(/^[-*+]\s*/, '').replace(/^>\s*/, '').replace(/^#{1,6}\s*/, '');
-  if(!t) return null;
-  let m = t.match(/^第\s*([一二三四五六七八九十百零两0-9]+)\s*[章回]\s*[·、:：.\-—｜|]?\s*(.*)$/);
-  let n, rest;
-  if(m){ n = cnToInt(m[1]); rest = m[2]; }
-  else {
-    m = t.match(/^(\d+)\s*[.、)．:：]\s*(.*)$/);
-    if(m){ n = +m[1]; rest = m[2]; }
-    else { m = t.match(/^(.+?)[：:｜|]\s*(.+)$/); if(!m) return null; n = fallbackN; rest = t; }
+function normalizeDocText(raw){
+  return String(raw || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\uFEFF\u200B\u200C\u200D\u2060]/g, '')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[ \t]+$/gm, '');
+}
+function parseOutlineBlock(lines){
+  const items = [];
+  let cur = null;
+  lines.forEach(rawLine=>{
+    let t = rawLine.trim();
+    if(!t || SECTION_RE.test(t)) return;
+    t = t.replace(/^[-*+]\s+/, '').replace(/^>\s?/, '').replace(/^#{1,6}\s+/, '');
+    if(!t) return;
+    const h = matchChapter(t);
+    if(h){
+      cur = { n: h.n || items.length + 1, title: h.title, desc: h.desc, status: '待写' };
+      items.push(cur);
+      return;
+    }
+    if(cur) cur.desc += t; // 中文折行直接拼接
+  });
+  return items;
+}
+function findBodyStart(lines, fromIdx){
+  let maxN = 0;
+  for(let i = fromIdx + 1; i < lines.length; i++){
+    const t = lines[i].trim();
+    if(!t) continue;
+    const h = matchChapter(t);
+    if(!h) continue;
+    if(maxN && h.n <= maxN) return i;
+    maxN = Math.max(maxN, h.n);
   }
-  const sd = splitTitleDesc(rest);
-  if(!sd.title) return null;
-  return {n: n || fallbackN, title:sd.title, desc:sd.desc};
+  return -1;
+}
+function endsParagraph(s){
+  return /[。！？!?…”"』」】）》）)]$/.test(s);
 }
 function parseBodyLines(lines){
   const chapters = [];
   let cur = null;
   let autoN = 0;
+  let blankBefore = false;
   const hasNumbered = lines.some(l => CHAPTER_RE.test(l.trim()) || /^(序章|楔子|引子|尾声|后记)\s*[：:]?/.test(l.trim()));
   lines.forEach(raw=>{
     const line = raw.trim();
-    if(!line || SECTION_RE.test(line)) return;
+    if(!line){ blankBefore = true; return; }
+    if(SECTION_RE.test(line)) return;
     const h = matchChapter(line);
-    if(h){ if(cur) chapters.push(cur); cur = {n:h.n, title:h.title, desc:h.desc, body:[]}; return; }
+    if(h){
+      if(cur) chapters.push(cur);
+      cur = {n:h.n, title:h.title, desc:h.desc, body:[]};
+      blankBefore = false;
+      return;
+    }
     const special = line.match(/^(序章|楔子|引子|尾声|后记)\s*[：:]?\s*(.*)$/);
     if(special){
       autoN++;
       if(cur) chapters.push(cur);
       const isEnd = special[1] === '尾声' || special[1] === '后记';
       cur = { n: isEnd ? 9999 + autoN : autoN, title: (special[1] + (special[2] ? ' · ' + special[2] : '')).trim(), desc:'', body:[] };
+      blankBefore = false;
       return;
     }
     const md = line.match(/^#{1,6}\s+(.+)$/);
@@ -1634,15 +1672,24 @@ function parseBodyLines(lines){
       if(cur) chapters.push(cur);
       const sd = splitTitleDesc(md[1].trim());
       cur = {n:autoN, title:sd.title, desc:sd.desc, body:[]};
+      blankBefore = false;
       return;
     }
-    if(cur) cur.body.push(line);
+    if(cur){
+      if(blankBefore && cur.body.length) cur.body.push(line);
+      else {
+        const last = cur.body.length - 1;
+        if(last >= 0 && !endsParagraph(cur.body[last])) cur.body[last] += line;
+        else cur.body.push(line);
+      }
+    }
+    blankBefore = false;
   });
   if(cur) chapters.push(cur);
   return chapters;
 }
 function parseBookDoc(raw, fallbackTitle){
-  const lines = raw.replace(/\r\n?/g, '\n').replace(/\uFEFF/g, '').split('\n');
+  const lines = normalizeDocText(raw).split('\n');
   const titleInfo = extractDocTitle(lines);
   const title = titleInfo.title || fallbackTitle || '导入作品';
   const outlineIdx = lines.findIndex(l => OUTLINE_MARK_RE.test(l.trim()));
@@ -1652,18 +1699,24 @@ function parseBookDoc(raw, fallbackTitle){
     bodyLines = lines.slice(bodyIdx + 1);
     if(outlineIdx >= 0 && outlineIdx < bodyIdx) outlineLines = lines.slice(outlineIdx + 1, bodyIdx);
   } else if(outlineIdx >= 0){
-    let end = outlineIdx + 1;
-    while(end < lines.length && lines[end].trim() !== '') end++;
-    outlineLines = lines.slice(outlineIdx + 1, end);
-    const after = lines.slice(end + 1);
-    bodyLines = after.some(l => matchChapter(l)) ? after : lines;
+    const bodyStart = findBodyStart(lines, outlineIdx);
+    if(bodyStart > 0){
+      outlineLines = lines.slice(outlineIdx + 1, bodyStart);
+      bodyLines = lines.slice(bodyStart);
+    } else {
+      let end = outlineIdx + 1;
+      while(end < lines.length && lines[end].trim() !== '') end++;
+      outlineLines = lines.slice(outlineIdx + 1, end);
+      const after = lines.slice(end + 1);
+      bodyLines = after.some(l => matchChapter(l)) ? after : lines;
+    }
   }
   if(titleInfo.lineIndex >= 0){
     const titleLine = lines[titleInfo.lineIndex];
     bodyLines = bodyLines.filter(l => l !== titleLine);
   }
   const outlineMap = new Map();
-  outlineLines.forEach((line, i)=>{ const item = parseOutlineLine(line, i + 1); if(item) outlineMap.set(item.n, item); });
+  parseOutlineBlock(outlineLines).forEach(item=>{ if(!outlineMap.has(item.n)) outlineMap.set(item.n, item); });
   let bodyChapters = parseBodyLines(bodyLines);
   if(!outlineMap.size && !bodyChapters.length){
     const paras = lines.map(l => l.trim()).filter(l => l && !SECTION_RE.test(l) && !matchChapter(l) && !/^#{1,6}\s/.test(l));
@@ -1789,7 +1842,7 @@ async function readPdfText(file){
     const pageText = extractPdfPageText(content);
     if(pageText) pages.push(pageText);
   }
-  return pages.join('\n\n');
+  return pages.join('\n');
 }
 bookFile.onchange = async (e)=>{
   const file = e.target.files[0];
