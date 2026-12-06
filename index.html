@@ -59,77 +59,35 @@
     --text:#1e2f2a; --text-muted:#6a8278; --border:rgba(90,150,130,.25);
     --overlay:rgba(200,230,215,.08); --chip:rgba(255,255,255,.55);
   }
-
-  /* ===== 新增「动效」主题（纯增量，不改动现有 5 套） ===== */
-  [data-theme="aurora"]{
-    --bg: none;
-    --accent:#5eead4; --accent-2:#a78bfa;
-    --panel-rgb:16,20,36; --panel-solid-rgb:14,18,32;
-    --text:#e8f1ff; --text-muted:#93a4c6; --border:rgba(120,160,220,.22);
-    --overlay:rgba(6,10,24,.10); --chip:rgba(255,255,255,.07);
-    --flow-base:#060a16; --flow-blend:screen;
-    --flow-1:#22d3ee; --flow-2:#8b5cf6; --flow-3:#10b981;
-    --thumb:linear-gradient(135deg,#22d3ee,#8b5cf6 55%,#10b981);
+  /* ===== 新增写实自然风景主题 ===== */
+  [data-theme="alpine"]{
+    --bg: url(assets/theme-alpine.jpg?v=1);
+    --accent:#4f8ef7; --accent-2:#5fa86a;
+    --panel-rgb:250,252,255; --panel-solid-rgb:252,254,255;
+    --text:#1f2c3b; --text-muted:#5f7183; --border:rgba(90,130,180,.22);
+    --overlay:rgba(210,228,245,.06); --chip:rgba(255,255,255,.55);
   }
-  [data-theme="neon"]{
-    --bg: none;
-    --accent:#22d3ee; --accent-2:#f472b6;
-    --panel-rgb:12,12,22; --panel-solid-rgb:10,10,20;
-    --text:#eaf6ff; --text-muted:#8fa3c0; --border:rgba(34,211,238,.22);
-    --overlay:rgba(4,6,14,.10); --chip:rgba(255,255,255,.06);
-    --flow-base:#04060e; --flow-blend:screen;
-    --flow-1:#06b6d4; --flow-2:#d946ef; --flow-3:#2563eb;
-    --thumb:linear-gradient(135deg,#06b6d4,#d946ef);
+  [data-theme="lake"]{
+    --bg: url(assets/theme-lake.jpg?v=1);
+    --accent:#2aa79e; --accent-2:#6fc47a;
+    --panel-rgb:248,253,252; --panel-solid-rgb:250,254,253;
+    --text:#173a37; --text-muted:#5c7d78; --border:rgba(70,150,140,.22);
+    --overlay:rgba(210,240,235,.06); --chip:rgba(255,255,255,.55);
   }
-  [data-theme="sunset"]{
-    --bg: none;
-    --accent:#fb7185; --accent-2:#fbbf24;
-    --panel-rgb:255,250,246; --panel-solid-rgb:255,252,248;
-    --text:#3b2620; --text-muted:#9a7b6e; --border:rgba(210,150,120,.22);
-    --overlay:rgba(255,235,220,.05); --chip:rgba(255,255,255,.58);
-    --flow-base:#fff4ec; --flow-blend:normal;
-    --flow-1:rgba(251,113,133,.55); --flow-2:rgba(251,191,36,.50); --flow-3:rgba(167,139,250,.45);
-    --thumb:linear-gradient(135deg,#fb7185,#fbbf24 55%,#a78bfa);
+  [data-theme="forest"]{
+    --bg: url(assets/theme-forest.jpg?v=1);
+    --accent:#5f8f4e; --accent-2:#b8944e;
+    --panel-rgb:252,252,247; --panel-solid-rgb:254,254,250;
+    --text:#29321f; --text-muted:#6d7658; --border:rgba(110,140,80,.22);
+    --overlay:rgba(232,240,216,.06); --chip:rgba(255,255,255,.55);
   }
-  /* 流动渐变背景层（仅新主题显示） */
-  .bg-anim{position:fixed;inset:0;z-index:1;overflow:hidden;pointer-events:none;display:none;
-    background:var(--flow-base,#060a16)}
-  html[data-theme="aurora"] .bg-anim,
-  html[data-theme="neon"] .bg-anim,
-  html[data-theme="sunset"] .bg-anim{display:block}
-  .bg-anim .blob{position:absolute;border-radius:50%;filter:blur(72px);opacity:.72;
-    mix-blend-mode:var(--flow-blend,screen);will-change:transform;transform:translate3d(0,0,0)}
-  html[data-theme="sunset"] .bg-anim .blob{opacity:.85}
-  .bg-anim .b1{width:64vmax;height:64vmax;top:-18vmax;left:-14vmax;background:var(--flow-1);
-    animation:blobA 30s ease-in-out infinite alternate}
-  .bg-anim .b2{width:58vmax;height:58vmax;bottom:-20vmax;right:-12vmax;background:var(--flow-2);
-    animation:blobB 38s ease-in-out infinite alternate}
-  .bg-anim .b3{width:52vmax;height:52vmax;top:20vmax;right:6vmax;background:var(--flow-3);
-    animation:blobC 44s ease-in-out infinite alternate}
-  @keyframes blobA{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(16vmax,10vmax,0) scale(1.2)}}
-  @keyframes blobB{0%{transform:translate3d(0,0,0) scale(1.1)}100%{transform:translate3d(-18vmax,-12vmax,0) scale(.92)}}
-  @keyframes blobC{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(-12vmax,14vmax,0) scale(1.15)}}
-  .bg-anim .band{position:absolute;inset:-30%;display:none;
-    background:conic-gradient(from 0deg,transparent 0deg,rgba(34,211,238,.20) 90deg,transparent 180deg,rgba(217,70,239,.20) 270deg,transparent 360deg);
-    animation:bandSpin 26s linear infinite}
-  html[data-theme="neon"] .bg-anim .band{display:block}
-  @keyframes bandSpin{to{transform:rotate(360deg)}}
-  /* 新主题下的顶部流光条 */
-  html[data-theme="aurora"] .topbar::after,
-  html[data-theme="neon"] .topbar::after,
-  html[data-theme="sunset"] .topbar::after{
-    content:"";position:absolute;left:0;right:0;bottom:0;height:2px;pointer-events:none;
-    background:linear-gradient(90deg,transparent,var(--accent),var(--accent-2),transparent);
-    background-size:200% 100%;animation:shineLine 4.5s linear infinite;opacity:.85}
-  @keyframes shineLine{0%{background-position:0% 0}100%{background-position:200% 0}}
-  /* 新主题下淡出旧光晕，避免与流动背景叠加过亮 */
-  html[data-theme="aurora"] .fx-aurora,
-  html[data-theme="neon"] .fx-aurora{opacity:.28}
-  html[data-theme="sunset"] .fx-aurora{opacity:.35}
-  @media (prefers-reduced-motion: reduce){
-    .bg-anim .blob,.bg-anim .band,
-    html[data-theme] .topbar::after{animation:none!important}
-  }
+  /* 自然主题：压低光晕避免雾白，微调构图露出更多山体/森林 */
+  html[data-theme="alpine"] .fx-aurora,
+  html[data-theme="lake"] .fx-aurora,
+  html[data-theme="forest"] .fx-aurora{opacity:.22}
+  html[data-theme="alpine"] .bg-layer{background-position:center 64%}
+  html[data-theme="lake"] .bg-layer{background-position:center 56%}
+  html[data-theme="forest"] .bg-layer{background-position:center 50%}
 
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%;font-family:var(--sans);color:var(--text);overflow:hidden}
@@ -478,12 +436,6 @@
 <body>
 
 <div class="bg-layer"></div>
-<div class="bg-anim" aria-hidden="true">
-  <span class="blob b1"></span>
-  <span class="blob b2"></span>
-  <span class="blob b3"></span>
-  <span class="band"></span>
-</div>
 <div class="fx-aurora" aria-hidden="true"></div>
 <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
 <div class="bg-overlay"></div>
@@ -682,9 +634,9 @@ const THEMES = [
   {id:'flowers', name:'花海', group:'风景'},
   {id:'snow', name:'雪中小屋', group:'风景'},
   {id:'mountain', name:'高山流水', group:'风景'},
-  {id:'aurora', name:'极光流体', group:'动效', thumb:'linear-gradient(135deg,#22d3ee,#8b5cf6 55%,#10b981)'},
-  {id:'neon', name:'霓虹脉冲', group:'动效', thumb:'linear-gradient(135deg,#06b6d4,#d946ef)'},
-  {id:'sunset', name:'落日流光', group:'动效', thumb:'linear-gradient(135deg,#fb7185,#fbbf24 55%,#a78bfa)'},
+  {id:'alpine', name:'雪山草甸', group:'自然'},
+  {id:'lake', name:'翡翠湖', group:'自然'},
+  {id:'forest', name:'密林晨光', group:'自然'},
 ];
 
 const BOOKS = [
@@ -787,7 +739,7 @@ THEMES.forEach(t=>{
   const el = document.createElement('div');
   el.className = 'theme-opt' + (t.id==='howl'?' active':'');
   el.dataset.id = t.id;
-  el.innerHTML = `<div class="thumb" style="${t.thumb ? `background:${t.thumb}` : `background-image:url(assets/theme-${t.id}.jpg)`}"></div>
+  el.innerHTML = `<div class="thumb" style="background-image:url(assets/theme-${t.id}.jpg)"></div>
     <div class="meta"><b>${t.name}</b><span>${t.group}</span></div>`;
   el.onclick = ()=> setTheme(t.id);
   themeMenu.appendChild(el);
@@ -796,9 +748,7 @@ function setTheme(id){
   document.documentElement.setAttribute('data-theme', id);
   const t = THEMES.find(x=>x.id===id);
   document.getElementById('themeName').textContent = t.name;
-  const dot = document.getElementById('themeDot');
-  if(t.thumb){ dot.style.backgroundImage='none'; dot.style.background=t.thumb; }
-  else { dot.style.background=''; dot.style.backgroundImage=`url(assets/theme-${id}.jpg?v=2)`; }
+  document.getElementById('themeDot').style.backgroundImage = `url(assets/theme-${id}.jpg?v=2)`;
   themeMenu.querySelectorAll('.theme-opt').forEach(e=>e.classList.toggle('active', e.dataset.id===id));
   themeMenu.classList.remove('open');
 }
@@ -2127,9 +2077,9 @@ renderReader();
     flowers:  {colors:[[255,166,200],[200,154,235],[255,222,236],[255,192,214]], gravity: 0.000, fall:false},
     snow:     {colors:[[236,246,255],[188,214,240],[255,255,255],[204,226,245]], gravity:-0.018, fall:true},
     mountain: {colors:[[150,222,190],[186,222,150],[222,242,212],[140,200,180]], gravity: 0.000, fall:false},
-    aurora:   {colors:[[94,234,212],[139,92,246],[16,185,129],[96,165,250]], gravity: 0.000, fall:false},
-    neon:     {colors:[[34,211,238],[217,70,239],[37,99,235],[244,114,182]], gravity: 0.000, fall:false},
-    sunset:   {colors:[[251,113,133],[251,191,36],[167,139,250],[253,186,116]], gravity: 0.000, fall:false}
+    alpine:   {colors:[[120,170,255],[160,210,120],[255,255,255],[90,140,220]], gravity: 0.000, fall:false},
+    lake:     {colors:[[64,190,180],[110,220,190],[230,250,245],[60,160,200]], gravity: 0.000, fall:false},
+    forest:   {colors:[[140,190,110],[200,220,140],[255,240,180],[90,140,80]], gravity: 0.000, fall:false}
   };
 
   /* ---------- 3D 粒子场（WebGL / Three.js） ---------- */
