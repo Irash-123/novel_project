@@ -415,6 +415,12 @@
   /* 这两个主题圆点粒子淡化为微弱星点，主体交给流星 */
   html[data-theme="howl"] .fx-canvas,
   html[data-theme="hogwarts"] .fx-canvas{opacity:.15}
+  /* 风场层：花瓣（花海）/ 树叶（密林晨光），浮于面板之上 */
+  .fx-wind{position:fixed;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;display:none}
+  html[data-theme="flowers"] .fx-wind,
+  html[data-theme="forest"] .fx-wind{display:block}
+  html[data-theme="flowers"] .fx-canvas,
+  html[data-theme="forest"] .fx-canvas{display:none}
   /* 面板入场分层（fail-open：动画止于可见态） */
   .sidebar,.reader,.chat{animation:panelIn .75s var(--ease-out-quart) both}
   .sidebar{animation-delay:.06s}.reader{animation-delay:.16s}.chat{animation-delay:.26s}
@@ -433,7 +439,7 @@
   .brand .logo{box-shadow:0 4px 14px -2px var(--accent), var(--shadow-sm)}
   .send-btn{box-shadow:0 6px 16px -4px var(--accent)}
   @media (prefers-reduced-motion: reduce){
-    .fx-canvas,.fx-meteor{display:none!important}
+    .fx-canvas,.fx-meteor,.fx-wind{display:none!important}
     .fx-aurora{animation:none;opacity:.28}
     .sidebar,.reader,.chat{animation:none!important}
     .reader-body > *,.outline-item{animation:none!important}
@@ -446,6 +452,7 @@
 <div class="fx-aurora" aria-hidden="true"></div>
 <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
 <canvas id="fxMeteor" class="fx-meteor" aria-hidden="true"></canvas>
+<canvas id="fxWind" class="fx-wind" aria-hidden="true"></canvas>
 <div class="bg-overlay"></div>
 
 <!-- 顶部栏 -->
@@ -2379,6 +2386,141 @@ renderReader();
       ctx.restore();
 
       if(m.y > H + 60 || m.x > W + 60 || m.x < -260 || m.y < -m.len * 5) list.splice(i, 1);
+    }
+  }
+  requestAnimationFrame(frame);
+})();
+
+/* ============ 风场：花瓣 / 树叶（花海 / 密林晨光），一阵风扫过 ============ */
+(function(){
+  'use strict';
+  var reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
+  var cv = document.getElementById('fxWind');
+  if(!cv || reduced) return;
+  var ctx = cv.getContext('2d');
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var W = 0, H = 0;
+  function resize(){
+    W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  var CFG = {
+    flowers: { colors:['255,178,208','255,208,228','216,168,240','255,236,244','244,150,190'], n:26, gravity:14, shape:'petal' },
+    forest:  { colors:['150,190,96','190,210,120','214,182,96','120,160,80','176,196,110'], n:22, gravity:19, shape:'leaf' }
+  };
+  function theme(){ return document.documentElement.getAttribute('data-theme'); }
+
+  var parts = [], last = performance.now();
+  var wind = { base:16, gust:0, env:0, timer:0, dur:0, next:2.5 + Math.random()*2.5 };
+
+  function mk(initial){
+    var cf = CFG[theme()]; if(!cf) return null;
+    return {
+      x: initial ? Math.random()*W : -30 - Math.random()*W*0.25,
+      y: initial ? (Math.random()*H*1.15 - H*0.1) : -30 - Math.random()*H*0.35,
+      vx: 8 + Math.random()*26,
+      vy: 6 + Math.random()*20,
+      rot: Math.random()*Math.PI*2,
+      vrot: (Math.random() - 0.5) * 3.4,
+      s: 5 + Math.random()*7,
+      sway: Math.random()*Math.PI*2,
+      swaySp: 1.3 + Math.random()*1.4,
+      swayAmp: 5 + Math.random()*9,
+      col: cf.colors[(Math.random()*cf.colors.length)|0],
+      shape: cf.shape,
+      alpha: 0.72 + Math.random()*0.26,
+      flip: Math.random() < 0.5 ? 1 : -1
+    };
+  }
+  function reset(cf){
+    parts = [];
+    for(var i = 0; i < cf.n; i++){ var p = mk(true); if(p) parts.push(p); }
+  }
+
+  var lastTheme = theme();
+  if(CFG[lastTheme]) reset(CFG[lastTheme]);
+
+  function draw(p){
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.scale(p.flip, 1);
+    ctx.beginPath();
+    if(p.shape === 'leaf'){
+      ctx.moveTo(0, -p.s);
+      ctx.quadraticCurveTo(p.s*0.72, 0, 0, p.s);
+      ctx.quadraticCurveTo(-p.s*0.72, 0, 0, -p.s);
+    } else {
+      ctx.moveTo(0, -p.s);
+      ctx.bezierCurveTo(p.s*0.95, -p.s*0.25, p.s*0.68, p.s*0.72, 0, p.s);
+      ctx.bezierCurveTo(-p.s*0.68, p.s*0.72, -p.s*0.95, -p.s*0.25, 0, -p.s);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(' + p.col + ',' + p.alpha + ')';
+    /* 白底上的柔和投影，让叶片/花瓣更有体积感 */
+    ctx.shadowColor = 'rgba(60,45,25,0.20)';
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetY = 1.5;
+    ctx.fill();
+    if(p.shape === 'leaf'){
+      ctx.shadowColor = 'transparent';
+      ctx.beginPath(); ctx.moveTo(0, -p.s*0.78); ctx.lineTo(0, p.s*0.78);
+      ctx.strokeStyle = 'rgba(255,255,255,0.38)'; ctx.lineWidth = 0.8; ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function frame(now){
+    requestAnimationFrame(frame);
+    var th = theme();
+    if(th !== lastTheme){
+      lastTheme = th;
+      if(CFG[th]) reset(CFG[th]);
+      else { parts = []; ctx.clearRect(0, 0, W, H); return; }
+    }
+    var cf = CFG[th];
+    if(!cf){ ctx.clearRect(0, 0, W, H); return; }
+    var dt = Math.min((now - last) / 1000, 0.05); last = now;
+
+    /* 阵风调度：间隔 2.6~6s 来一阵，持续 1.1~2s */
+    wind.next -= dt;
+    if(wind.next <= 0 && wind.timer <= 0){
+      wind.dur = 1.1 + Math.random()*0.9;
+      wind.timer = wind.dur;
+      wind.gust = 150 + Math.random()*180;
+      wind.next = 2.6 + Math.random()*3.4;
+      /* 阵风来袭：自左侧补一批被风卷入 */
+      for(var k = 0; k < 6; k++){
+        var np = mk(false);
+        if(np){ np.x = -20 - Math.random()*140; np.y = Math.random()*H; parts.push(np); }
+      }
+    }
+    if(wind.timer > 0){
+      wind.timer -= dt;
+      var t01 = 1 - Math.max(wind.timer, 0) / wind.dur;
+      wind.env = Math.sin(t01 * Math.PI);       /* 平滑起势再消退 */
+    } else { wind.env *= 0.94; }
+    var windX = wind.base + wind.gust * wind.env;
+
+    ctx.clearRect(0, 0, W, H);
+    for(var i = 0; i < parts.length; i++){
+      var p = parts[i];
+      p.vx += (windX - p.vx) * 1.6 * dt;
+      p.vy += (cf.gravity - p.vy * 0.6) * dt;
+      p.sway += p.swaySp * dt;
+      p.x += (p.vx + Math.cos(p.sway) * p.swayAmp) * dt;
+      p.y += (p.vy + Math.sin(p.sway * 1.3) * p.swayAmp * 0.5) * dt;
+      p.rot += p.vrot * dt;
+      if(p.x > W + 40 || p.y > H + 40){
+        var np2 = mk(false);
+        if(np2) parts[i] = np2; else { parts.splice(i--, 1); continue; }
+      }
+      draw(p);
     }
   }
   requestAnimationFrame(frame);
