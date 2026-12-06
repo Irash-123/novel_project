@@ -184,9 +184,13 @@
 
   /* ============ 中栏 阅读区 ============ */
   .reader-tabs{display:flex;gap:4px;padding:10px 14px 0;border-bottom:1px solid var(--border)}
+  .reader-tabs .tab-add{margin-left:auto;align-self:center;margin-bottom:7px}
   .tab{padding:8px 16px;font-size:13px;color:var(--text-muted);cursor:pointer;border-radius:8px 8px 0 0;border-bottom:2px solid transparent;transition:.15s}
   .tab.active{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
   .reader-body{flex:1;overflow-y:auto;padding:40px 56px 80px}
+  .add-para{max-width:720px;margin:8px auto 0;padding:10px;border:1px dashed var(--border);border-radius:var(--radius-sm);
+    color:var(--text-muted);font-size:13px;text-align:center;cursor:pointer;font-family:var(--sans);transition:.15s}
+  .add-para:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft,rgba(0,0,0,.03))}
   .reader-content{max-width:720px;margin:0 auto;font-family:var(--serif);font-size:17px;line-height:2;color:var(--text)}
   .reader-content h2{font-family:var(--sans);font-size:22px;font-weight:700;margin-bottom:6px}
   .reader-content .chapter-meta{font-size:12px;color:var(--text-muted);margin-bottom:28px;font-family:var(--sans)}
@@ -525,6 +529,7 @@
     <div class="reader-tabs">
       <div class="tab" data-tab="chapter">正文</div>
       <div class="tab active" data-tab="outline">章纲</div>
+      <button class="mini-btn tab-add" id="readerAddBtn">＋ 添加章纲</button>
     </div>
     <div class="reader-body" id="readerBody"></div>
   </section>
@@ -1862,9 +1867,19 @@ function renderTree(){
 function syncTabs(){ document.querySelectorAll('.tab').forEach(e=> e.classList.toggle('active', e.dataset.tab === currentTab)); }
 
 function renderReader(){
+  updateReaderAddBtn();
   const book = getBook();
   if(!book){ readerBody.innerHTML = `<div class="empty-hint">暂无作品<br>点击左侧「＋」新建作品，或「⇪」导入文档成书</div>`; return; }
   if(currentTab === 'outline') renderOutline(book); else renderChapter(book);
+}
+function updateReaderAddBtn(){
+  const btn = document.getElementById('readerAddBtn');
+  if(!btn) return;
+  const book = getBook();
+  btn.style.display = book ? '' : 'none';
+  if(!book) return;
+  if(currentTab === 'outline'){ btn.textContent = '＋ 添加章纲'; return; }
+  btn.textContent = (currentChapter != null && book.chapters[currentChapter]) ? '＋ 添加段落' : '＋ 新建正文';
 }
 
 /* ============ 正文 / 章纲直接编辑 (MX-CHAPTER-003, MX-OUTLINE-002) ============ */
@@ -1937,7 +1952,7 @@ function startEditOutline(n, field){
 
 function renderOutline(book){
   if(!book.outline.length){
-    readerBody.innerHTML = `<div class="empty-hint">《${esc(book.title)}》还没有章纲。<br>可以通过导入文档成书，或生成初稿来产生章纲。<br><span class="editable-hint">已有章纲可直接点击标题或描述进行编辑</span></div>`;
+    readerBody.innerHTML = `<div class="empty-hint">《${esc(book.title)}》还没有章纲。<br>点击右上角「＋ 添加章纲」手动添加，或通过导入文档成书。<br><span class="editable-hint">已有章纲可直接点击标题或描述进行编辑</span></div>`;
     return;
   }
   readerBody.innerHTML = `<div class="outline-view">
@@ -2002,18 +2017,65 @@ function generateChapter(n){
 function renderChapter(book){
   const c = currentChapter ? book.chapters[currentChapter] : null;
   if(!c){
-    readerBody.innerHTML = `<div class="empty-hint">本章正文尚未生成。<br>可以先切换到「章纲」查看这一章的规划，点击「生成正文」创建初稿。<br><span class="editable-hint">已有正文可直接点击段落进行编辑</span></div>`;
+    readerBody.innerHTML = `<div class="empty-hint">本章正文尚未开始。<br>点击右上角「＋ 新建正文」直接开写，或切换到「章纲」点「生成正文」创建初稿。<br><span class="editable-hint">已有正文可直接点击段落进行编辑</span></div>`;
     return;
   }
   readerBody.innerHTML = `<div class="reader-content">
     <h2>${esc(c.title)}</h2>
     <div class="chapter-meta">${esc(c.meta)} · 共 ${c.body.length} 段<span class="editable-hint">点击段落可直接编辑</span></div>
     ${c.body.map((p,i)=>`<p data-pidx="${i}">${esc(p)}</p>`).join('')}
-  </div>`;
+  </div>
+  <div class="add-para" id="addParaBtn">＋ 添加段落</div>`;
   readerBody.querySelectorAll('.reader-content p').forEach(p=>{
     p.onclick = ()=>{ if(pendingEdit) return; startEditParagraph(+p.dataset.pidx); };
   });
+  const addBtn = document.getElementById('addParaBtn');
+  if(addBtn) addBtn.onclick = ()=> addParagraph();
 }
+
+/* 手动添加章纲 / 正文段落 */
+function addOutlineEntry(){
+  commitPendingEdit();
+  const book = getBook();
+  if(!book){ showToast('请先新建或选择作品'); return; }
+  const n = book.outline.reduce((m,o)=> Math.max(m, o.n), 0) + 1;
+  book.outline.push({ n, title:'新章', desc:'', status:'待写' });
+  book.outline.sort((a,b)=> a.n - b.n);
+  persistBooks(true);
+  currentChapter = n; currentTab = 'outline';
+  syncTabs(); renderTree(); renderReader(); persistView();
+  startEditOutline(n, 'title');
+  showToast('已添加第 ' + n + ' 章章纲');
+}
+function addParagraph(){
+  commitPendingEdit();
+  const book = getBook();
+  if(!book){ showToast('请先新建或选择作品'); return; }
+  if(currentChapter == null){
+    const n = book.outline.reduce((m,o)=> Math.max(m, o.n), 0) + 1;
+    book.outline.push({ n, title:'新章', desc:'', status:'待写' });
+    book.outline.sort((a,b)=> a.n - b.n);
+    currentChapter = n;
+  }
+  if(!book.chapters[currentChapter]){
+    const o = book.outline.find(x=>x.n === currentChapter);
+    book.chapters[currentChapter] = {
+      title:`第${cnNum(currentChapter)}章 · ${o ? o.title : '新章'}`,
+      meta:`手动创作 · ${nowLabel()}`,
+      body:['']
+    };
+    if(o) o.status = '草稿';
+  }
+  const c = book.chapters[currentChapter];
+  c.body.push('');
+  persistBooks(true);
+  currentTab = 'chapter';
+  syncTabs(); renderTree(); renderReader(); persistView();
+  startEditParagraph(c.body.length - 1);
+}
+document.getElementById('readerAddBtn').onclick = ()=>{
+  if(currentTab === 'outline') addOutlineEntry(); else addParagraph();
+};
 function switchTab(tab){
   commitPendingEdit();
   const book = getBook();
