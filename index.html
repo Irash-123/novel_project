@@ -2902,6 +2902,7 @@ if(sb){
 }else renderCloud(null);
 function cloudMsg(t){ const m = document.getElementById('cloudAuthMsg'); if(m) m.textContent = t || ''; }
 /* 登录链接返回时若被邮箱/浏览器拦截，把原因显示出来 */
+let cloudAuthErrorText = '';
 (function cloudAuthDiagnostics(){
   let params;
   try{
@@ -2912,10 +2913,14 @@ function cloudMsg(t){ const m = document.getElementById('cloudAuthMsg'); if(m) m
   }catch(e){ return; }
   const desc = params.get('error_description') || params.get('error');
   if(!desc) return;
-  const msg = decodeURIComponent(String(desc).replace(/\+/g, ' '));
+  const raw = decodeURIComponent(String(desc).replace(/\+/g, ' '));
+  const expired = /expired|invalid/i.test(raw) || params.get('error_code') === 'otp_expired';
+  cloudAuthErrorText = expired
+    ? '登录链接已失效，通常是邮箱安全扫描提前打开了链接。建议改用邮件里的 6 位验证码登录。'
+    : ('登录链接未生效：' + raw + '。请重新发送登录邮件后再试。');
   setTimeout(()=>{
-    cloudMsg('登录链接未生效：' + msg + '。请重新发送登录邮件，并在当前浏览器打开链接。');
-    showToast('登录链接未生效，请重新发送');
+    cloudMsg(cloudAuthErrorText);
+    showToast(expired ? '登录链接已失效，请改用验证码' : '登录链接未生效，请重新发送');
   }, 600);
 })();
 document.getElementById('cloudRecheck').onclick = async ()=>{
@@ -2928,7 +2933,7 @@ document.getElementById('cloudRecheck').onclick = async ()=>{
     renderCloud(session);
     showToast('已登录：' + ((session.user && session.user.email) || ''));
   }else{
-    cloudMsg('仍未检测到登录：请确认链接是在当前浏览器打开；也可重新发送登录邮件后再试。');
+    cloudMsg('仍未检测到登录。' + (cloudAuthErrorText || '请确认链接是在当前浏览器打开；也可重新发送登录邮件后再试。'));
   }
 };
 document.getElementById('cloudSendLink').onclick = async ()=>{
@@ -2940,7 +2945,7 @@ document.getElementById('cloudSendLink').onclick = async ()=>{
   const {error} = await sb.auth.signInWithOtp({ email, options:{ emailRedirectTo:redirectTo, shouldCreateUser:true } });
   if(error){ cloudMsg('发送失败：' + error.message); return; }
   document.getElementById('cloudOtpRow').style.display = 'block';
-  cloudMsg('登录邮件已发送：点邮件里的链接即可登录；若邮件含 6 位验证码，也可在下方直接输入。');
+  cloudMsg('登录邮件已发送：点邮件里的链接即可登录；链接可能被邮箱安全扫描提前访问而失效，若邮件含 6 位验证码，直接在下方输入更稳。');
 };
 document.getElementById('cloudVerifyOtp').onclick = async ()=>{
   if(!sb) return;
