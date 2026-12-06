@@ -408,15 +408,13 @@
   /* 3D 粒子画布：位于壁纸之上、面板之下，透过玻璃可见 */
   .fx-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;display:block;opacity:0;transition:opacity .9s ease}
   .fx-canvas.ready{opacity:.9}
-  /* 流星层（仅新增自然主题启用，2D Canvas 绘制带拖尾的流星） */
-  .fx-meteor{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;display:none}
-  html[data-theme="alpine"] .fx-meteor,
-  html[data-theme="lake"] .fx-meteor,
-  html[data-theme="forest"] .fx-meteor{display:block}
-  /* 这些主题弱化圆点粒子，突显流星 */
-  html[data-theme="alpine"] .fx-canvas,
-  html[data-theme="lake"] .fx-canvas,
-  html[data-theme="forest"] .fx-canvas{opacity:.32}
+  /* 流星层（哈尔的移动城堡 / 哈利波特启用） */
+  .fx-meteor{position:fixed;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;display:none}
+  html[data-theme="howl"] .fx-meteor,
+  html[data-theme="hogwarts"] .fx-meteor{display:block}
+  /* 这两个主题圆点粒子淡化为微弱星点，主体交给流星 */
+  html[data-theme="howl"] .fx-canvas,
+  html[data-theme="hogwarts"] .fx-canvas{opacity:.15}
   /* 面板入场分层（fail-open：动画止于可见态） */
   .sidebar,.reader,.chat{animation:panelIn .75s var(--ease-out-quart) both}
   .sidebar{animation-delay:.06s}.reader{animation-delay:.16s}.chat{animation-delay:.26s}
@@ -2084,18 +2082,18 @@ renderReader();
   var PALETTES = {
     howl:     {colors:[[255,180,120],[255,210,150],[255,240,210],[255,150,90]],  gravity: 0.000, fall:false},
     hogwarts: {colors:[[212,175,106],[178,154,255],[255,228,168],[138,123,212]], gravity: 0.000, fall:false},
-    flowers:  {colors:[[255,166,200],[200,154,235],[255,222,236],[255,192,214]], gravity: 0.000, fall:false},
+    flowers:  {colors:[[255,120,175],[225,110,205],[255,150,195],[205,100,185]], gravity:-0.014, fall:true, sway:0.013},
     snow:     {colors:[[236,246,255],[188,214,240],[255,255,255],[204,226,245]], gravity:-0.018, fall:true},
     mountain: {colors:[[150,222,190],[186,222,150],[222,242,212],[140,200,180]], gravity: 0.000, fall:false},
     alpine:   {colors:[[120,170,255],[160,210,120],[255,255,255],[90,140,220]], gravity: 0.000, fall:false},
     lake:     {colors:[[64,190,180],[110,220,190],[230,250,245],[60,160,200]], gravity: 0.000, fall:false},
-    forest:   {colors:[[140,190,110],[200,220,140],[255,240,180],[90,140,80]], gravity: 0.000, fall:false}
+    forest:   {colors:[[95,155,70],[150,195,95],[205,180,75],[75,125,60]], gravity:-0.010, fall:true, sway:0.016}
   };
 
   /* ---------- 3D 粒子场（WebGL / Three.js） ---------- */
   if(!reduced && canvas){
     var N = 640, W = 26, H = 15, D = 22;
-    var renderer, scene, camera, points, geo, meta = [], themeCfg = PALETTES.howl;
+    var renderer, scene, camera, points, geo, mat, meta = [], themeCfg = PALETTES.howl;
 
     function loadThree(){
       if(window.THREE) return Promise.resolve(window.THREE);
@@ -2118,6 +2116,35 @@ renderReader();
       x.fillStyle = g; x.fillRect(0,0,64,64);
       var t = new window.THREE.CanvasTexture(c); t.needsUpdate = true; return t;
     }
+    /* 花瓣 / 树叶形状纹理（白色，颜色由顶点色决定） */
+    var _tex = {circle:null, petal:null, leaf:null};
+    function shapeTexture(kind){
+      var c = document.createElement('canvas'); c.width = c.height = 64;
+      var x = c.getContext('2d');
+      x.translate(32,32); x.fillStyle = '#fff';
+      if(kind === 'petal'){
+        x.beginPath();
+        x.moveTo(0,-26);
+        x.bezierCurveTo(21,-15, 19,15, 0,26);
+        x.bezierCurveTo(-19,15, -21,-15, 0,-26);
+        x.fill();
+      } else {
+        x.beginPath();
+        x.moveTo(0,-26);
+        x.bezierCurveTo(19,-11, 16,13, 0,26);
+        x.bezierCurveTo(-16,13, -19,-11, 0,-26);
+        x.fill();
+        x.globalCompositeOperation = 'destination-out';
+        x.lineWidth = 1.6; x.beginPath(); x.moveTo(0,-20); x.lineTo(0,22); x.stroke();
+      }
+      var t = new window.THREE.CanvasTexture(c); t.needsUpdate = true; return t;
+    }
+    function textureFor(id){
+      if(id === 'flowers'){ if(!_tex.petal) _tex.petal = shapeTexture('petal'); return _tex.petal; }
+      if(id === 'forest'){ if(!_tex.leaf) _tex.leaf = shapeTexture('leaf'); return _tex.leaf; }
+      if(!_tex.circle) _tex.circle = circleTexture();
+      return _tex.circle;
+    }
     function curTheme(){ return document.documentElement.getAttribute('data-theme') || 'howl'; }
     function applyTheme(id){
       themeCfg = PALETTES[id] || PALETTES.howl;
@@ -2128,6 +2155,14 @@ renderReader();
         col[i*3] = c[0]/255; col[i*3+1] = c[1]/255; col[i*3+2] = c[2]/255;
       }
       geo.attributes.color.needsUpdate = true;
+      if(mat && window.THREE){
+        var isShape = (id === 'flowers' || id === 'forest');
+        mat.map = textureFor(id);
+        mat.size = isShape ? 2.2 : 0.42;
+        mat.opacity = isShape ? 1.0 : 0.92;
+        mat.blending = isShape ? window.THREE.NormalBlending : window.THREE.AdditiveBlending;
+        mat.needsUpdate = true;
+      }
     }
     function onResize(){
       if(!renderer) return;
@@ -2153,7 +2188,7 @@ renderReader();
       geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      var mat = new THREE.PointsMaterial({
+      mat = new THREE.PointsMaterial({
         size: 0.42, map: circleTexture(), vertexColors: true, transparent: true,
         opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
       });
@@ -2179,13 +2214,13 @@ renderReader();
         if(document.hidden){ renderer.render(scene, camera); return; }
         var t = performance.now() * 0.001;
         var pos = geo.attributes.position.array;
-        var g = themeCfg.gravity;
+        var g = themeCfg.gravity, sway = themeCfg.sway || 0.004;
         for(var i = 0; i < N; i++){
           var m = meta[i], i3 = i * 3;
           var x = pos[i3], y = pos[i3+1], z = pos[i3+2];
-          x += Math.cos(t*m.speed + m.phase) * 0.004;
-          y += Math.sin(t*m.speed*0.8 + m.phase*1.3) * 0.004 + g;
-          z += Math.sin(t*m.speed*0.5 + m.phase) * 0.003;
+          x += Math.cos(t*m.speed + m.phase) * sway;
+          y += Math.sin(t*m.speed*0.8 + m.phase*1.3) * (sway*0.6) + g;
+          z += Math.sin(t*m.speed*0.5 + m.phase) * (sway*0.5);
           if(x >  W) x = -W; if(x < -W) x = W;
           if(y >  H) y = -H; if(y < -H) y = H;
           if(z >  D) z = -D; if(z < -D) z = D;
@@ -2241,6 +2276,82 @@ renderReader();
       if(!raf) raf = requestAnimationFrame(tick);
     }, {passive:true});
   }
+})();
+</script>
+<script>
+/* ============ 流星（仅哈尔的移动城堡 / 哈利波特主题） ============ */
+(function(){
+  'use strict';
+  var reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
+  var cv = document.getElementById('fxMeteor');
+  if(!cv || reduced) return;
+  var ctx = cv.getContext('2d');
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var W = 0, H = 0;
+  function resize(){
+    W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  var PAL = {
+    howl:     {head:'255,196,110', tail:'196,82,22'},
+    hogwarts: {head:'255,248,220', tail:'186,160,255'}
+  };
+  function theme(){ return document.documentElement.getAttribute('data-theme'); }
+  var list = [], last = performance.now(), acc = 0;
+
+  function spawn(p){
+    var ang = Math.PI * 0.20 + (Math.random() - 0.5) * 0.46;
+    var sp = 620 + Math.random() * 560;
+    list.push({
+      x: Math.random() * W * 1.15 - W * 0.15,
+      y: (Math.random() * 1.3 - 0.3) * H,
+      vx: Math.cos(ang) * sp,
+      vy: Math.sin(ang) * sp,
+      len: 120 + Math.random() * 190,
+      w: 1.4 + Math.random() * 1.6,
+      p: p
+    });
+  }
+
+  function frame(now){
+    requestAnimationFrame(frame);
+    var dt = Math.min((now - last) / 1000, 0.05); last = now;
+    var p = PAL[theme()];
+    if(!p){ if(list.length){ list.length = 0; } ctx.clearRect(0, 0, W, H); return; }
+    ctx.clearRect(0, 0, W, H);
+    if(!list.length) spawn(p);
+    acc += dt;
+    if(acc > 0.7 + Math.random() * 0.8){ acc = 0; if(list.length < 9) spawn(p); }
+    ctx.lineCap = 'round';
+    for(var i = list.length - 1; i >= 0; i--){
+      var m = list[i];
+      m.x += m.vx * dt; m.y += m.vy * dt;
+      var sp = Math.hypot(m.vx, m.vy) || 1;
+      var tx = m.x - (m.vx / sp) * m.len;
+      var ty = m.y - (m.vy / sp) * m.len;
+      var grad = ctx.createLinearGradient(m.x, m.y, tx, ty);
+      grad.addColorStop(0,   'rgba(' + m.p.head + ',0.95)');
+      grad.addColorStop(0.45,'rgba(' + m.p.tail + ',0.42)');
+      grad.addColorStop(1,   'rgba(' + m.p.tail + ',0)');
+      /* 淡暗底衬：让流星在浅色壁纸上也有对比 */
+      ctx.strokeStyle = 'rgba(60,30,10,0.28)'; ctx.lineWidth = m.w + 3.2;
+      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.strokeStyle = grad; ctx.lineWidth = m.w;
+      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.save();
+      ctx.shadowBlur = 16; ctx.shadowColor = 'rgba(' + m.p.head + ',0.95)';
+      ctx.fillStyle = 'rgba(' + m.p.head + ',1)';
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.w * 1.15, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      if(m.y > H + 60 || m.x > W + 60 || m.x < -260 || m.y < -m.len * 5) list.splice(i, 1);
+    }
+  }
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>
