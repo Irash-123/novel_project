@@ -800,24 +800,6 @@ const DEFAULT_BOOKS = [
   }
 ];
 
-const DEFAULT_KB = [
-  {name:'世界观设定集.md', size:'12 KB', content:`# 星尘魔法学院 世界观设定
-星尘魔法学院坐落于星尘山脉之巅，是一所有着三百年历史的魔法学府。学院只招收拥有星尘血统的学生，血统的觉醒通常在十五岁左右。
-学院分为四院：风铃、苍鹰、银月、赤狮。每院有独立的宿舍与院长。
-禁林位于学院北侧，常年被迷雾笼罩，传说中藏着星尘祭的真相。
-星尘祭每百年举行一次，仪式中觉醒者可获得吊坠中封存的古老力量。`},
-  {name:'人物档案.md', size:'8 KB', content:`# 人物档案
-林晚：女主角，十七岁，星尘血统觉醒者，性格内敛但坚韧，随身佩戴外婆留下的星尘吊坠。
-陆沉：学长，鹰徽持有者，出身苍鹰院，性格沉稳，似乎知道吊坠的来历。
-苏晓：林晚的室友，风铃院，性格活泼，擅长火系魔法。
-外婆：林晚的外婆，已故，星尘学院往届学生，吊坠的上一任持有者。`},
-  {name:'魔法体系说明.txt', size:'3 KB', content:`魔法体系说明
-魔法来源于星尘血统的觉醒，血统纯度决定上限。
-基础魔法分为元素系（火、水、风、土）与精神系（预知、共情）。
-星尘吊坠是传承物品，非血统持有者无法激活。
-高阶魔法需要在星尘祭期间借助仪式施展。`}
-];
-
 const DEFAULT_SKILLS = [
   {key:'outline-generator', name:'章纲生成器', desc:'从一段想法自动扩写成结构化章纲。', builtin:true},
   {key:'chapter-generator', name:'章节正文生成', desc:'依据选中章纲条目生成对应章节初稿。', builtin:true},
@@ -2929,10 +2911,22 @@ document.getElementById('cloudSignOut').onclick = async ()=>{
 };
 
 /* ============ 启动：从本地存储加载 ============ */
+/* 清理旧版本内置的知识库示例：仅移除同名且内容以示例开头的那几份 */
+const LEGACY_KB_SIG = {
+  '世界观设定集.md':'# 星尘魔法学院 世界观设定',
+  '人物档案.md':'# 人物档案',
+  '魔法体系说明.txt':'魔法体系说明'
+};
+function dropLegacyKb(docs){
+  return (docs || []).filter(d=>{
+    const sig = LEGACY_KB_SIG[d && d.name];
+    return !(sig && String(d.content || '').startsWith(sig));
+  });
+}
 function fallbackInit(){
   BOOKS = snapshot(DEFAULT_BOOKS);
   chatLog = [WELCOME_MSG];
-  kbDocs = DEFAULT_KB.map(d=>({name:d.name, size:d.size, content:d.content, parseOk:true}));
+  kbDocs = [];
   skills = DEFAULT_SKILLS.map(s=>({...s}));
   currentBookId = BOOKS[0].id; currentChapter = BOOKS[0].outline[0].n; currentTab = 'outline';
   customStyles = []; selectedStyle = null;
@@ -2960,7 +2954,9 @@ async function loadAll(){
   chatLog = chat;
 
   let kb = await kvGet('kb');
-  if(!kb){ kb = DEFAULT_KB.map(d=>({name:d.name, size:d.size, content:d.content, parseOk:true})); await kvSet('kb', kb); }
+  if(!kb){ kb = []; await kvSet('kb', kb); }
+  const cleanedKb = dropLegacyKb(kb);
+  if(cleanedKb.length !== kb.length){ kb = cleanedKb; await kvSet('kb', kb); }
   kbDocs = kb;
 
   let sk = await kvGet('skills');
