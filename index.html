@@ -361,11 +361,54 @@
   .export-sheet .es-outline-item p{text-indent:0;color:#444;margin:2px 0 0}
 
   @media (max-width:1100px){ .chat{width:330px} .sidebar{width:230px} .reader-body{padding:30px 30px 60px} }
+
+  /* ============ FX：动效令牌与视觉升级 ============ */
+  :root{
+    --ease-out-quart: cubic-bezier(.25,1,.5,1);
+    --ease-out-expo: cubic-bezier(.16,1,.3,1);
+  }
+  /* 氛围光晕：无 WebGL 时也有呼吸感，有粒子时作环境底光 */
+  .fx-aurora{position:fixed;inset:-12%;z-index:1;pointer-events:none;overflow:hidden;filter:blur(70px);opacity:.5;mix-blend-mode:screen}
+  .fx-aurora::before,.fx-aurora::after{content:"";position:absolute;width:52vmax;height:52vmax;border-radius:50%;
+    background:radial-gradient(circle,var(--accent) 0%,transparent 62%);
+    animation:auroraA 24s ease-in-out infinite alternate}
+  .fx-aurora::after{background:radial-gradient(circle,var(--accent-2) 0%,transparent 62%);left:auto;right:-8%;
+    animation:auroraB 30s ease-in-out infinite alternate-reverse}
+  @keyframes auroraA{0%{transform:translate3d(-8%,-6%,0) scale(1)}100%{transform:translate3d(10%,8%,0) scale(1.18)}}
+  @keyframes auroraB{0%{transform:translate3d(6%,-4%,0) scale(1.1)}100%{transform:translate3d(-10%,6%,0) scale(.95)}}
+  /* 3D 粒子画布：位于壁纸之上、面板之下，透过玻璃可见 */
+  .fx-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;display:block;opacity:0;transition:opacity .9s ease}
+  .fx-canvas.ready{opacity:.9}
+  /* 面板入场分层（fail-open：动画止于可见态） */
+  .sidebar,.reader,.chat{animation:panelIn .75s var(--ease-out-quart) both}
+  .sidebar{animation-delay:.06s}.reader{animation-delay:.16s}.chat{animation-delay:.26s}
+  @keyframes panelIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  /* 内容切换淡入上移 */
+  .reader-body > *{animation:readerIn .5s var(--ease-out-quart) backwards}
+  @keyframes readerIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  /* 章纲条目错峰入场（backwards 不抢占 hover 态） */
+  .outline-item{animation:itemRise .45s var(--ease-out-quart) backwards;animation-delay:calc(var(--i,0)*45ms)}
+  @keyframes itemRise{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+  /* 激活态辉光 */
+  .tab.active{box-shadow:0 -3px 14px -3px var(--accent)}
+  .book-item.active{box-shadow:inset 0 0 0 1px var(--accent), 0 0 0 3px var(--accent-soft,rgba(0,0,0,.04))}
+  .book-cover{transition:transform .45s var(--ease-out-quart), box-shadow .45s ease}
+  .book-item:hover .book-cover{transform:translateY(-2px) scale(1.05);box-shadow:0 8px 18px -5px var(--accent)}
+  .brand .logo{box-shadow:0 4px 14px -2px var(--accent), var(--shadow-sm)}
+  .send-btn{box-shadow:0 6px 16px -4px var(--accent)}
+  @media (prefers-reduced-motion: reduce){
+    .fx-canvas{display:none!important}
+    .fx-aurora{animation:none;opacity:.28}
+    .sidebar,.reader,.chat{animation:none!important}
+    .reader-body > *,.outline-item{animation:none!important}
+  }
 </style>
 </head>
 <body>
 
 <div class="bg-layer"></div>
+<div class="fx-aurora" aria-hidden="true"></div>
+<canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
 <div class="bg-overlay"></div>
 
 <!-- 顶部栏 -->
@@ -1577,8 +1620,8 @@ function renderOutline(book){
   readerBody.innerHTML = `<div class="outline-view">
     <h2 style="font-family:var(--sans);font-size:20px;margin-bottom:6px">《${esc(book.title)}》章纲</h2>
     <div style="color:var(--text-muted);font-size:12px;margin-bottom:20px;font-family:var(--sans)">当前第 ${currentChapter ? cnNum(currentChapter) : '-'} 章 · 点击条目查看正文，点击「生成正文」自动生成初稿</div>
-    ${book.outline.map(o=>`
-      <div class="outline-item ${o.n===currentChapter?'active':''}" data-gen="${o.n}">
+    ${book.outline.map((o, i)=>`
+      <div class="outline-item ${o.n===currentChapter?'active':''}" style="--i:${i}" data-gen="${o.n}">
         <div class="num">${o.n}</div>
         <div class="oi-body"><b>${esc(o.title)}</b><p>${esc(o.desc)}</p></div>
         <div class="oi-act">${book.chapters[o.n] ? '查看正文' : '✦ 生成正文'}</div>
@@ -1985,6 +2028,175 @@ renderBookList();
 syncTabs();
 renderTree();
 renderReader();
+</script>
+<script>
+/* ============ FX：3D 粒子背景 + 磁吸微交互 ============ */
+(function(){
+  'use strict';
+  var reduceMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var reduced = !!(reduceMq && reduceMq.matches);
+  var canvas = document.getElementById('fxCanvas');
+  var finePointer = window.matchMedia ? window.matchMedia('(hover:hover) and (pointer:fine)').matches : true;
+
+  /* ---------- 主题 -> 粒子调色与运动 ---------- */
+  var PALETTES = {
+    howl:     {colors:[[255,180,120],[255,210,150],[255,240,210],[255,150,90]],  gravity: 0.000, fall:false},
+    hogwarts: {colors:[[212,175,106],[178,154,255],[255,228,168],[138,123,212]], gravity: 0.000, fall:false},
+    flowers:  {colors:[[255,166,200],[200,154,235],[255,222,236],[255,192,214]], gravity: 0.000, fall:false},
+    snow:     {colors:[[236,246,255],[188,214,240],[255,255,255],[204,226,245]], gravity:-0.018, fall:true},
+    mountain: {colors:[[150,222,190],[186,222,150],[222,242,212],[140,200,180]], gravity: 0.000, fall:false}
+  };
+
+  /* ---------- 3D 粒子场（WebGL / Three.js） ---------- */
+  if(!reduced && canvas){
+    var N = 640, W = 26, H = 15, D = 22;
+    var renderer, scene, camera, points, geo, meta = [], themeCfg = PALETTES.howl;
+
+    function loadThree(){
+      if(window.THREE) return Promise.resolve(window.THREE);
+      return new Promise(function(res, rej){
+        var s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
+        s.async = true;
+        s.onload = function(){ window.THREE ? res(window.THREE) : rej(new Error('three missing')); };
+        s.onerror = function(){ rej(new Error('three load failed')); };
+        document.head.appendChild(s);
+      });
+    }
+    function circleTexture(){
+      var c = document.createElement('canvas'); c.width = c.height = 64;
+      var x = c.getContext('2d');
+      var g = x.createRadialGradient(32,32,0,32,32,32);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.35, 'rgba(255,255,255,0.75)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(0,0,64,64);
+      var t = new window.THREE.CanvasTexture(c); t.needsUpdate = true; return t;
+    }
+    function curTheme(){ return document.documentElement.getAttribute('data-theme') || 'howl'; }
+    function applyTheme(id){
+      themeCfg = PALETTES[id] || PALETTES.howl;
+      if(!geo) return;
+      var col = geo.attributes.color.array;
+      for(var i = 0; i < N; i++){
+        var c = themeCfg.colors[(Math.random() * themeCfg.colors.length) | 0];
+        col[i*3] = c[0]/255; col[i*3+1] = c[1]/255; col[i*3+2] = c[2]/255;
+      }
+      geo.attributes.color.needsUpdate = true;
+    }
+    function onResize(){
+      if(!renderer) return;
+      camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(innerWidth, innerHeight);
+    }
+
+    function init(THREE){
+      renderer = new THREE.WebGLRenderer({canvas:canvas, alpha:true, antialias:true, powerPreference:'high-performance'});
+      renderer.setClearColor(0x000000, 0);
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 200);
+      camera.position.set(0, 0, 30);
+
+      var positions = new Float32Array(N * 3), colors = new Float32Array(N * 3);
+      for(var i = 0; i < N; i++){
+        positions[i*3]   = (Math.random()*2 - 1) * W;
+        positions[i*3+1] = (Math.random()*2 - 1) * H;
+        positions[i*3+2] = (Math.random()*2 - 1) * D;
+        meta.push({phase: Math.random()*Math.PI*2, speed: 0.4 + Math.random()*0.8});
+      }
+      geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      var mat = new THREE.PointsMaterial({
+        size: 0.42, map: circleTexture(), vertexColors: true, transparent: true,
+        opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
+      });
+      points = new THREE.Points(geo, mat);
+      scene.add(points);
+
+      applyTheme(curTheme());
+      onResize();
+      window.addEventListener('resize', onResize);
+      if(window.MutationObserver){
+        new MutationObserver(function(){ applyTheme(curTheme()); })
+          .observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+      }
+
+      var mx = 0, my = 0, cx = 0, cy = 0;
+      window.addEventListener('mousemove', function(e){
+        mx = (e.clientX / innerWidth) * 2 - 1;
+        my = (e.clientY / innerHeight) * 2 - 1;
+      }, {passive:true});
+
+      function frame(){
+        requestAnimationFrame(frame);
+        if(document.hidden){ renderer.render(scene, camera); return; }
+        var t = performance.now() * 0.001;
+        var pos = geo.attributes.position.array;
+        var g = themeCfg.gravity;
+        for(var i = 0; i < N; i++){
+          var m = meta[i], i3 = i * 3;
+          var x = pos[i3], y = pos[i3+1], z = pos[i3+2];
+          x += Math.cos(t*m.speed + m.phase) * 0.004;
+          y += Math.sin(t*m.speed*0.8 + m.phase*1.3) * 0.004 + g;
+          z += Math.sin(t*m.speed*0.5 + m.phase) * 0.003;
+          if(x >  W) x = -W; if(x < -W) x = W;
+          if(y >  H) y = -H; if(y < -H) y = H;
+          if(z >  D) z = -D; if(z < -D) z = D;
+          pos[i3] = x; pos[i3+1] = y; pos[i3+2] = z;
+        }
+        geo.attributes.position.needsUpdate = true;
+        cx += (mx * 2.4 - cx) * 0.04;
+        cy += (-my * 1.6 - cy) * 0.04;
+        camera.position.x = cx; camera.position.y = cy;
+        camera.lookAt(0, 0, 0);
+        points.rotation.y = mx * 0.05;
+        renderer.render(scene, camera);
+      }
+      frame();
+      canvas.classList.add('ready');
+    }
+
+    loadThree().then(init).catch(function(e){
+      console.warn('[fx] 3D background unavailable:', e && e.message);
+      if(canvas) canvas.style.display = 'none';
+    });
+  }
+
+  /* ---------- 磁吸按钮（仅精细指针设备） ---------- */
+  if(!reduced && finePointer){
+    var SEL = '.icon-btn,.send-btn,.add-btn,.theme-btn,.book-more,.tab';
+    var target = null, active = null, tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
+    function tick(){
+      raf = 0;
+      if(target && target !== active){ if(active) active.style.transform = ''; active = target; cx = cy = 0; }
+      if(!target){
+        if(active){
+          cx += (0 - cx) * 0.2; cy += (0 - cy) * 0.2;
+          active.style.transform = 'translate(' + cx.toFixed(2) + 'px,' + cy.toFixed(2) + 'px)';
+          if(Math.abs(cx) < 0.05 && Math.abs(cy) < 0.05){ active.style.transform = ''; active = null; }
+          else raf = requestAnimationFrame(tick);
+        }
+        return;
+      }
+      cx += (tx - cx) * 0.18; cy += (ty - cy) * 0.18;
+      if(active) active.style.transform = 'translate(' + cx.toFixed(2) + 'px,' + cy.toFixed(2) + 'px)';
+      raf = requestAnimationFrame(tick);
+    }
+    document.addEventListener('mousemove', function(e){
+      var el = e.target.closest && e.target.closest(SEL);
+      target = el;
+      if(el){
+        var r = el.getBoundingClientRect();
+        tx = (e.clientX - (r.left + r.width / 2)) * 0.18;
+        ty = (e.clientY - (r.top + r.height / 2)) * 0.18;
+        tx = Math.max(-5, Math.min(5, tx)); ty = Math.max(-5, Math.min(5, ty));
+      } else { tx = ty = 0; }
+      if(!raf) raf = requestAnimationFrame(tick);
+    }, {passive:true});
+  }
+})();
 </script>
 </body>
 </html>
