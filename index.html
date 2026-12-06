@@ -2306,14 +2306,14 @@ renderReader();
 
   function spawn(p){
     var ang = Math.PI * 0.20 + (Math.random() - 0.5) * 0.46;
-    var sp = 620 + Math.random() * 560;
+    var sp = 640 + Math.random() * 600;
     list.push({
       x: Math.random() * W * 1.15 - W * 0.15,
       y: (Math.random() * 1.3 - 0.3) * H,
       vx: Math.cos(ang) * sp,
       vy: Math.sin(ang) * sp,
-      len: 120 + Math.random() * 190,
-      w: 1.4 + Math.random() * 1.6,
+      len: 150 + Math.random() * 240,
+      w: 1.1 + Math.random() * 1.3,
       p: p
     });
   }
@@ -2332,22 +2332,52 @@ renderReader();
       var m = list[i];
       m.x += m.vx * dt; m.y += m.vy * dt;
       var sp = Math.hypot(m.vx, m.vy) || 1;
-      var tx = m.x - (m.vx / sp) * m.len;
-      var ty = m.y - (m.vy / sp) * m.len;
+      var ux = m.vx / sp, uy = m.vy / sp;
+      var tx = m.x - ux * m.len, ty = m.y - uy * m.len;
+      var px = -uy, py = ux;          /* 垂直于运动方向的单位向量 */
+      var hw = m.w * 1.9;             /* 头部半宽 */
+      var tw = 0.5;                   /* 尾部半宽（收成尖） */
+
+      /* 1) 暗衬锥形：浅色壁纸上保证对比 */
+      ctx.beginPath();
+      ctx.moveTo(m.x + px * (hw + 1.4), m.y + py * (hw + 1.4));
+      ctx.lineTo(tx + px * tw, ty + py * tw);
+      ctx.lineTo(tx - px * tw, ty - py * tw);
+      ctx.lineTo(m.x - px * (hw + 1.4), m.y - py * (hw + 1.4));
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(48,24,8,0.20)';
+      ctx.fill();
+
+      /* 2) 锥形拖尾：头亮尾透 */
       var grad = ctx.createLinearGradient(m.x, m.y, tx, ty);
-      grad.addColorStop(0,   'rgba(' + m.p.head + ',0.95)');
-      grad.addColorStop(0.45,'rgba(' + m.p.tail + ',0.42)');
-      grad.addColorStop(1,   'rgba(' + m.p.tail + ',0)');
-      /* 淡暗底衬：让流星在浅色壁纸上也有对比 */
-      ctx.strokeStyle = 'rgba(60,30,10,0.28)'; ctx.lineWidth = m.w + 3.2;
-      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.strokeStyle = grad; ctx.lineWidth = m.w;
-      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(tx, ty); ctx.stroke();
+      grad.addColorStop(0,    'rgba(' + m.p.head + ',0.98)');
+      grad.addColorStop(0.18, 'rgba(' + m.p.head + ',0.72)');
+      grad.addColorStop(0.55, 'rgba(' + m.p.tail + ',0.36)');
+      grad.addColorStop(1,    'rgba(' + m.p.tail + ',0)');
+      ctx.beginPath();
+      ctx.moveTo(m.x + px * hw, m.y + py * hw);
+      ctx.lineTo(tx + px * tw, ty + py * tw);
+      ctx.lineTo(tx - px * tw, ty - py * tw);
+      ctx.lineTo(m.x - px * hw, m.y - py * hw);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      /* 3) 头部光晕 */
+      var glow = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, hw * 4.6);
+      glow.addColorStop(0,    'rgba(' + m.p.head + ',0.95)');
+      glow.addColorStop(0.30, 'rgba(' + m.p.head + ',0.42)');
+      glow.addColorStop(1,    'rgba(' + m.p.head + ',0)');
+      ctx.beginPath(); ctx.arc(m.x, m.y, hw * 4.6, 0, Math.PI * 2);
+      ctx.fillStyle = glow; ctx.fill();
+
+      /* 4) 明亮头部核心 */
       ctx.save();
-      ctx.shadowBlur = 16; ctx.shadowColor = 'rgba(' + m.p.head + ',0.95)';
-      ctx.fillStyle = 'rgba(' + m.p.head + ',1)';
-      ctx.beginPath(); ctx.arc(m.x, m.y, m.w * 1.15, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 18; ctx.shadowColor = 'rgba(' + m.p.head + ',1)';
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.beginPath(); ctx.arc(m.x, m.y, Math.max(1.2, hw * 0.62), 0, Math.PI * 2); ctx.fill();
       ctx.restore();
+
       if(m.y > H + 60 || m.x > W + 60 || m.x < -260 || m.y < -m.len * 5) list.splice(i, 1);
     }
   }
