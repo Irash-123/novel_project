@@ -188,6 +188,33 @@
   .tab{padding:8px 16px;font-size:13px;color:var(--text-muted);cursor:pointer;border-radius:8px 8px 0 0;border-bottom:2px solid transparent;transition:.15s}
   .tab.active{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
   .reader-body{flex:1;overflow-y:auto;padding:40px 56px 80px}
+  .reader-body.split{display:flex;padding:0;overflow:hidden;min-height:0}
+  .write-split{display:flex;width:100%;height:100%;min-height:0}
+  .outline-pane{width:300px;flex-shrink:0;border-right:1px solid var(--border);padding:24px 18px;
+    display:flex;flex-direction:column;gap:8px;background:rgba(var(--panel-rgb),.35);overflow-y:auto}
+  .op-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;font-family:var(--sans)}
+  .op-save{font-size:11px;color:var(--text-muted);font-weight:400;transition:.2s}
+  .op-save.on{color:var(--accent)}
+  .op-title{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel-solid);
+    color:var(--text);font-family:var(--sans);font-size:14px;font-weight:600;outline:none}
+  .op-desc{width:100%;min-height:220px;flex:1;resize:vertical;padding:10px;border:1px solid var(--border);border-radius:8px;
+    background:var(--panel-solid);color:var(--text);font-family:var(--sans);font-size:13px;line-height:1.8;outline:none}
+  .op-title:focus,.op-desc:focus{border-color:var(--accent)}
+  .op-foot{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);font-family:var(--sans)}
+  .op-foot select{padding:5px 8px;border:1px solid var(--border);border-radius:7px;background:var(--panel-solid);color:var(--text);font-size:12px;outline:none;font-family:var(--sans)}
+  .op-tip{font-size:11px;color:var(--text-muted);font-family:var(--sans);line-height:1.6}
+  .body-pane{flex:1;min-width:0;overflow-y:auto;padding:34px 42px 90px}
+  .body-pane .reader-content{max-width:720px;margin:0 auto}
+  .body-pane.body-empty{display:grid;place-items:center}
+  .tree-add{display:block;width:calc(100% - 12px);margin:6px 6px 10px;padding:8px;border:1px dashed var(--border);
+    border-radius:8px;background:transparent;color:var(--text-muted);font-size:12px;font-family:var(--sans);cursor:pointer;transition:.15s}
+  .tree-add:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft,rgba(0,0,0,.03))}
+  @media (max-width:1100px){
+    .write-split{flex-direction:column}
+    .outline-pane{width:auto;border-right:none;border-bottom:1px solid var(--border);max-height:38vh}
+    .op-desc{min-height:120px}
+    .body-pane{padding:20px 18px 60px}
+  }
   .add-para{max-width:720px;margin:8px auto 0;padding:10px;border:1px dashed var(--border);border-radius:var(--radius-sm);
     color:var(--text-muted);font-size:13px;text-align:center;cursor:pointer;font-family:var(--sans);transition:.15s}
   .add-para:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft,rgba(0,0,0,.03))}
@@ -583,7 +610,7 @@
       <input type="file" id="bookFile" hidden accept=".txt,.md,.markdown,.docx,.pdf">
       <span class="drop-icon">⇪</span>
       <b>选择文档</b>
-      <span>支持 .txt / .md / .docx / .pdf，也可以直接把内容粘贴到下面</span>
+      <span>支持 .txt / .md / .docx / .pdf；章纲与正文可以分两次导入，会自动合并到同一本书</span>
     </label>
     <input class="import-name" id="importBookName" placeholder="书名（自动识别，可修改）" maxlength="30">
     <textarea class="import-text" id="importText" placeholder="粘贴包含章纲和正文的文档内容…"></textarea>
@@ -596,7 +623,9 @@
 第一章 初临学院
 九月的风穿过星尘山脉……
 第二章 室友
-风铃宿舍在学院最东侧……</div>
+风铃宿舍在学院最东侧……
+
+只有章纲或只有正文也可以单独导入，之后再上传另一半即可自动合并。</div>
     <div class="import-preview" id="importPreview"></div>
   </div>
   <div class="import-foot">
@@ -624,13 +653,24 @@
 
         <div id="cloudSignedOut" style="display:none">
           <span class="field"><label>邮箱</label><input id="cloudEmail" type="email" placeholder="you@example.com" autocomplete="email"></span>
+          <span class="field"><label>密码（至少 6 位）</label><input id="cloudPassword" type="password" placeholder="••••••" autocomplete="current-password"></span>
           <div class="backup-row" style="margin-top:10px">
-            <button class="mini-btn primary" id="cloudSendLink">发送登录邮件</button>
+            <button class="mini-btn primary" id="cloudPasswordLogin">密码登录</button>
+            <button class="mini-btn" id="cloudPasswordSignup">注册新账号</button>
           </div>
-          <div id="cloudOtpRow" style="display:none;margin-top:10px">
-            <span class="field"><label>或输入邮件中的 6 位验证码</label><input id="cloudOtp" inputmode="numeric" maxlength="6" placeholder="123456"></span>
-            <div class="backup-row" style="margin-top:10px">
-              <button class="mini-btn" id="cloudVerifyOtp">验证码登录</button>
+          <p class="hint-note">首次使用请先点「注册新账号」。若提示需要确认邮件，去邮箱点一次确认链接再回来登录。</p>
+          <div class="backup-row" style="margin-top:12px">
+            <button class="mini-btn" id="cloudToggleOtp">改用邮箱验证码 / 链接登录</button>
+          </div>
+          <div id="cloudOtpBox" style="display:none;margin-top:10px">
+            <div class="backup-row">
+              <button class="mini-btn" id="cloudSendLink">发送登录邮件</button>
+            </div>
+            <div id="cloudOtpRow" style="display:none;margin-top:10px">
+              <span class="field"><label>或输入邮件中的 6 位验证码</label><input id="cloudOtp" inputmode="numeric" maxlength="6" placeholder="123456"></span>
+              <div class="backup-row" style="margin-top:10px">
+                <button class="mini-btn" id="cloudVerifyOtp">验证码登录</button>
+              </div>
             </div>
           </div>
           <p class="hint-note" id="cloudAuthMsg"></p>
@@ -1545,6 +1585,7 @@ const importConfirmBtn = document.getElementById('confirmImport');
 const bookFile = document.getElementById('bookFile');
 
 let importParsed = null;
+let importMergeTarget = null;
 let importTimer = null;
 let mammothLoading = null;
 
@@ -1706,9 +1747,15 @@ function parseBookDoc(raw, fallbackTitle){
     } else {
       let end = outlineIdx + 1;
       while(end < lines.length && lines[end].trim() !== '') end++;
-      outlineLines = lines.slice(outlineIdx + 1, end);
       const after = lines.slice(end + 1);
-      bodyLines = after.some(l => matchChapter(l)) ? after : lines;
+      if(after.some(l => matchChapter(l))){
+        outlineLines = lines.slice(outlineIdx + 1, end);
+        bodyLines = after;
+      } else {
+        // 只有章纲、没有正文：剩余内容全部按章纲解析，避免摘要被当成正文
+        outlineLines = lines.slice(outlineIdx + 1);
+        bodyLines = [];
+      }
     }
   }
   if(titleInfo.lineIndex >= 0){
@@ -1725,7 +1772,7 @@ function parseBookDoc(raw, fallbackTitle){
   const bodyMap = new Map();
   bodyChapters.forEach(c=>{ if(!bodyMap.has(c.n)) bodyMap.set(c.n, c); });
   const nums = new Set([...outlineMap.keys(), ...bodyMap.keys()]);
-  if(!nums.size) return {title, outline:[], chapters:{}};
+  if(!nums.size) return {title, outline:[], chapters:{}, hasOutline: outlineMap.size > 0};
   const outline = [], chapters = {};
   [...nums].sort((a,b)=>a-b).forEach((num, i)=>{
     const o = outlineMap.get(num);
@@ -1736,14 +1783,14 @@ function parseBookDoc(raw, fallbackTitle){
     outline.push({ n: seq, title: chTitle, desc: desc || '待补充章纲', status: (c && c.body.length) ? '草稿' : '待写' });
     if(c && c.body.length) chapters[seq] = { title:`第${cnNum(seq)}章 · ${chTitle}`, meta:`导入 · ${nowLabel()}`, body:c.body };
   });
-  return {title, outline, chapters};
+  return {title, outline, chapters, hasOutline: outlineMap.size > 0};
 }
 
 /* ============ 导入书本：弹窗交互 ============ */
 function openImport(){
   importMask.classList.add('open'); importModal.classList.add('open');
-  importBookName.value = ''; importText.value = ''; importParsed = null;
-  importPreview.innerHTML = ''; importStatus.textContent = '等待文档…'; importConfirmBtn.disabled = true;
+  importBookName.value = ''; importText.value = ''; importParsed = null; importMergeTarget = null;
+  importPreview.innerHTML = ''; importStatus.textContent = '等待文档…'; importConfirmBtn.disabled = true; importConfirmBtn.textContent = '导入书本';
   setTimeout(()=> importBookName.focus(), 60);
 }
 function closeImport(){ importMask.classList.remove('open'); importModal.classList.remove('open'); }
@@ -1752,21 +1799,74 @@ document.getElementById('closeImport').onclick = closeImport;
 document.getElementById('cancelImport').onclick = closeImport;
 importMask.onclick = closeImport;
 
+/* 章纲 / 正文分开上传时，找到要合并的已有作品 */
+function findImportTarget(parsed, title){
+  const t = String(title || parsed.title || '').trim();
+  if(t){
+    const hit = BOOKS.find(b => String(b.title || '').trim() === t);
+    if(hit) return hit;
+  }
+  const titles = parsed.outline.map(o => o.title).filter(Boolean);
+  if(titles.length < 2) return null;
+  let best = null, bestHit = 0;
+  BOOKS.forEach(b=>{
+    if(!b.outline || !b.outline.length) return;
+    const set = new Set(b.outline.map(o => o.title));
+    const hit = titles.filter(x => set.has(x)).length;
+    if(hit > bestHit && hit >= 2 && hit >= Math.ceil(titles.length * 0.6)){ best = b; bestHit = hit; }
+  });
+  return best;
+}
+function mergeParsedIntoBook(target, parsed){
+  const items = parsed.outline.map((o, i)=> ({...o, n:i + 1}));
+  const byTitle = new Map(target.outline.map(o => [o.title, o]));
+  let added = 0, filled = 0;
+  items.forEach((o, i)=>{
+    let exist = byTitle.get(o.title);
+    if(!exist && target.outline[i] && !target.chapters[target.outline[i].n]) exist = target.outline[i];
+    const c = parsed.chapters[i + 1];
+    if(exist){
+      if(o.title) exist.title = o.title;
+      if(parsed.hasOutline && o.desc) exist.desc = o.desc;
+      if(c && c.body.length && !(target.chapters[exist.n] && target.chapters[exist.n].body.length)){
+        target.chapters[exist.n] = { ...c, title:`第${cnNum(exist.n)}章 · ${exist.title}`, meta:`导入 · ${nowLabel()}` };
+        exist.status = '草稿';
+        filled++;
+      }
+    } else {
+      const n = target.outline.reduce((m,x)=> Math.max(m, x.n), 0) + 1;
+      target.outline.push({ n, title:o.title || `第${n}章`, desc:o.desc || '待补充章纲', status: (c && c.body.length) ? '草稿' : '待写' });
+      if(c && c.body.length){
+        target.chapters[n] = { ...c, title:`第${cnNum(n)}章 · ${o.title || '新章'}`, meta:`导入 · ${nowLabel()}` };
+        filled++;
+      }
+      added++;
+    }
+  });
+  target.outline.sort((a,b)=> a.n - b.n);
+  return { added, filled };
+}
 function refreshImportPreview(){
   const raw = importText.value;
   if(!raw.trim()){
-    importParsed = null; importPreview.innerHTML = ''; importStatus.textContent = '等待文档…'; importConfirmBtn.disabled = true;
+    importParsed = null; importMergeTarget = null; importPreview.innerHTML = ''; importStatus.textContent = '等待文档…'; importConfirmBtn.disabled = true;
+    importConfirmBtn.textContent = '导入书本';
     return;
   }
   const parsed = parseBookDoc(raw, importBookName.value.trim() || '导入作品');
   importParsed = parsed;
   const bodyCount = Object.keys(parsed.chapters).length;
   const shownTitle = importBookName.value.trim() || parsed.title;
-  importStatus.textContent = `识别到 ${parsed.outline.length} 条章纲 · ${bodyCount} 章正文`;
+  importMergeTarget = findImportTarget(parsed, shownTitle);
+  let status = `识别到 ${parsed.outline.length} 条章纲 · ${bodyCount} 章正文`;
+  if(importMergeTarget) status += ` · 将合并到《${importMergeTarget.title}》`;
+  else if(!bodyCount && parsed.outline.length) status += ' · 仅章纲，之后导入正文会自动合并';
+  importStatus.textContent = status;
   importPreview.innerHTML = `<div class="pv-head">《${esc(shownTitle)}》</div>` +
     parsed.outline.slice(0, 6).map(o=>`
       <div class="pv-item"><span>${o.n}</span>${esc(o.title)}<i class="${parsed.chapters[o.n] ? '' : 'pending'}">${parsed.chapters[o.n] ? '有正文' : '待写'}</i></div>`).join('') +
     (parsed.outline.length > 6 ? `<div class="pv-more">…另有 ${parsed.outline.length - 6} 章</div>` : '');
+  importConfirmBtn.textContent = importMergeTarget ? '合并到已有作品' : '导入书本';
   importConfirmBtn.disabled = parsed.outline.length === 0;
 }
 importText.addEventListener('input', ()=>{ clearTimeout(importTimer); importTimer = setTimeout(refreshImportPreview, 250); });
@@ -1876,6 +1976,20 @@ bookFile.onchange = async (e)=>{
 importConfirmBtn.onclick = ()=>{
   if(!importParsed || !importParsed.outline.length) return;
   const title = importBookName.value.trim() || importParsed.title || '导入作品';
+  if(importMergeTarget){
+    const target = importMergeTarget;
+    const {added, filled} = mergeParsedIntoBook(target, importParsed);
+    closeImport();
+    currentBookId = target.id;
+    const firstWithBody = target.outline.find(o => target.chapters[o.n]);
+    currentChapter = (filled && firstWithBody ? firstWithBody : target.outline[0] || {}).n || null;
+    currentTab = filled ? 'chapter' : 'outline';
+    topBookTitle.textContent = target.title;
+    renderBookList(); syncTabs(); renderTree(); renderReader();
+    persistBooks(true); persistView();
+    showToast(`已合并到《${target.title}》：新增 ${added} 章 · 补入正文 ${filled} 章`);
+    return;
+  }
   const id = 'b' + Date.now();
   const outline = importParsed.outline.map((o, i)=>({...o, n:i + 1}));
   const chapters = {};
@@ -1908,7 +2022,10 @@ function renderTree(){
   } else {
     html += `<div class="mini-empty" style="margin:8px 6px">还没有${isOutline ? '章纲' : '正文'}</div>`;
   }
+  if(book) html += `<button class="tree-add" id="treeAddChapter">＋ 新建章节</button>`;
   treeEl.innerHTML = html;
+  const treeAdd = document.getElementById('treeAddChapter');
+  if(treeAdd) treeAdd.onclick = ()=> createChapter();
   treeEl.querySelectorAll('.tree-node').forEach(node=>{
     node.onclick = ()=>{
       const n = +node.dataset.chapter;
@@ -1922,7 +2039,7 @@ function syncTabs(){ document.querySelectorAll('.tab').forEach(e=> e.classList.t
 function renderReader(){
   updateReaderAddBtn();
   const book = getBook();
-  if(!book){ readerBody.innerHTML = `<div class="empty-hint">暂无作品<br>点击左侧「＋」新建作品，或「⇪」导入文档成书</div>`; return; }
+  if(!book){ readerBody.classList.remove('split'); readerBody.innerHTML = `<div class="empty-hint">暂无作品<br>点击左侧「＋」新建作品，或「⇪」导入文档成书</div>`; return; }
   if(currentTab === 'outline') renderOutline(book); else renderChapter(book);
 }
 function updateReaderAddBtn(){
@@ -2004,6 +2121,7 @@ function startEditOutline(n, field){
 }
 
 function renderOutline(book){
+  readerBody.classList.remove('split');
   if(!book.outline.length){
     readerBody.innerHTML = `<div class="empty-hint">《${esc(book.title)}》还没有章纲。<br>点击右上角「＋ 添加章纲」手动添加，或通过导入文档成书。<br><span class="editable-hint">已有章纲可直接点击标题或描述进行编辑</span></div>`;
     return;
@@ -2067,27 +2185,86 @@ function generateChapter(n){
   showToast(`已生成第 ${n} 章初稿`);
 }
 
+function outlinePaneHtml(o){
+  const statuses = ['待写', '草稿', '已定稿'];
+  if(!statuses.includes(o.status)) statuses.unshift(o.status || '待写');
+  return `<aside class="outline-pane">
+    <div class="op-head">本章章纲<span class="op-save" id="opSave">自动保存</span></div>
+    <input class="op-title" id="opTitle" value="${esc(o.title)}" placeholder="章节标题">
+    <textarea class="op-desc" id="opDesc" placeholder="这一章要发生什么：场景、人物、冲突、转折、结尾钩子…">${esc(o.desc)}</textarea>
+    <div class="op-foot"><label>状态</label><select id="opStatus">${statuses.map(s=>`<option ${o.status===s?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
+    <div class="op-tip">左边写章纲，右边写正文；改动会自动保存。</div>
+  </aside>`;
+}
+let outlineSaveTimer = null;
+function bindOutlinePane(book, o){
+  const t = document.getElementById('opTitle');
+  const d = document.getElementById('opDesc');
+  const st = document.getElementById('opStatus');
+  const hint = document.getElementById('opSave');
+  if(!t || !d) return;
+  const save = ()=>{
+    const title = t.value.trim() || '新章';
+    o.title = title;
+    o.desc = d.value;
+    if(st && st.value) o.status = st.value;
+    if(book.chapters[o.n]){
+      book.chapters[o.n].title = `第${cnNum(o.n)}章 · ${title}`;
+      const h2 = document.querySelector('.body-pane .reader-content h2');
+      if(h2) h2.textContent = book.chapters[o.n].title;
+    }
+    persistBooks(true);
+    renderTree();
+    if(hint){
+      hint.textContent = '已保存'; hint.classList.add('on');
+      clearTimeout(outlineSaveTimer);
+      outlineSaveTimer = setTimeout(()=>{ hint.textContent = '自动保存'; hint.classList.remove('on'); }, 1200);
+    }
+  };
+  [t, d].forEach(el=>{
+    el.addEventListener('input', ()=>{ clearTimeout(outlineSaveTimer); outlineSaveTimer = setTimeout(save, 500); });
+    el.addEventListener('blur', ()=>{ clearTimeout(outlineSaveTimer); save(); });
+  });
+  if(st) st.addEventListener('change', save);
+}
 function renderChapter(book){
   const c = currentChapter ? book.chapters[currentChapter] : null;
-  if(!c){
-    readerBody.innerHTML = `<div class="empty-hint">本章正文尚未开始。<br>点击右上角「＋ 新建正文」直接开写，或切换到「章纲」点「生成正文」创建初稿。<br><span class="editable-hint">已有正文可直接点击段落进行编辑</span></div>`;
+  const o = currentChapter != null ? book.outline.find(x=>x.n === currentChapter) : null;
+  if(!c && !o){
+    readerBody.classList.remove('split');
+    readerBody.innerHTML = `<div class="empty-hint">本章正文尚未开始。<br>点击右上角「＋ 新建正文」直接开写，或在左侧点「＋ 新建章节」。<br><span class="editable-hint">已有正文可直接点击段落进行编辑</span></div>`;
     return;
   }
-  readerBody.innerHTML = `<div class="reader-content">
-    <h2>${esc(c.title)}</h2>
-    <div class="chapter-meta">${esc(c.meta)} · 共 ${c.body.length} 段<span class="editable-hint">点击段落可直接编辑</span></div>
-    ${c.body.map((p,i)=>`<p data-pidx="${i}">${esc(p)}</p>`).join('')}
-  </div>
-  <div class="add-para" id="addParaBtn">＋ 添加段落</div>`;
+  readerBody.classList.add('split');
+  const outlinePane = o ? outlinePaneHtml(o) : '';
+  if(!c){
+    readerBody.innerHTML = `<div class="write-split">${outlinePane}
+      <section class="body-pane body-empty">
+        <div class="empty-hint">这一章还没有正文<br><br><button class="mini-btn primary" id="startWriteBtn">开始写正文</button></div>
+      </section></div>`;
+    bindOutlinePane(book, o);
+    document.getElementById('startWriteBtn').onclick = ()=> addParagraph();
+    return;
+  }
+  readerBody.innerHTML = `<div class="write-split">${outlinePane}
+    <section class="body-pane">
+      <div class="reader-content">
+        <h2>${esc(c.title)}</h2>
+        <div class="chapter-meta">${esc(c.meta)} · 共 ${c.body.length} 段<span class="editable-hint">点击段落可直接编辑</span></div>
+        ${c.body.map((p,i)=>`<p data-pidx="${i}">${esc(p)}</p>`).join('')}
+      </div>
+      <div class="add-para" id="addParaBtn">＋ 添加段落</div>
+    </section></div>`;
   readerBody.querySelectorAll('.reader-content p').forEach(p=>{
     p.onclick = ()=>{ if(pendingEdit) return; startEditParagraph(+p.dataset.pidx); };
   });
   const addBtn = document.getElementById('addParaBtn');
   if(addBtn) addBtn.onclick = ()=> addParagraph();
+  if(o) bindOutlinePane(book, o);
 }
 
 /* 手动添加章纲 / 正文段落 */
-function addOutlineEntry(){
+function addOutlineEntry(goWrite){
   commitPendingEdit();
   const book = getBook();
   if(!book){ showToast('请先新建或选择作品'); return; }
@@ -2095,11 +2272,18 @@ function addOutlineEntry(){
   book.outline.push({ n, title:'新章', desc:'', status:'待写' });
   book.outline.sort((a,b)=> a.n - b.n);
   persistBooks(true);
-  currentChapter = n; currentTab = 'outline';
+  currentChapter = n;
+  currentTab = goWrite ? 'chapter' : 'outline';
   syncTabs(); renderTree(); renderReader(); persistView();
-  startEditOutline(n, 'title');
+  if(goWrite){
+    const t = document.getElementById('opTitle');
+    if(t){ t.focus(); t.select(); }
+  }else{
+    startEditOutline(n, 'title');
+  }
   showToast('已添加第 ' + n + ' 章章纲');
 }
+function createChapter(){ addOutlineEntry(true); }
 function addParagraph(){
   commitPendingEdit();
   const book = getBook();
@@ -3073,6 +3257,45 @@ document.getElementById('cloudVerifyOtp').onclick = async ()=>{
   cloudMsg('');
   showToast('已登录：' + ((data.user && data.user.email) || email));
 };
+document.getElementById('cloudToggleOtp').onclick = ()=>{
+  const box = document.getElementById('cloudOtpBox');
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+};
+function cloudAuthMessage(error){
+  const m = String((error && error.message) || '').toLowerCase();
+  if(m.includes('invalid login credentials')) return '邮箱或密码不正确';
+  if(m.includes('email not confirmed')) return '邮箱还没确认，请去邮箱点一次确认链接';
+  if(m.includes('user already registered')) return '该邮箱已注册，请直接用密码登录';
+  if(m.includes('password should be at least')) return '密码至少 6 位';
+  if(m.includes('rate limit') || m.includes('too many')) return '操作太频繁，请稍后再试';
+  return (error && error.message) || '未知错误';
+}
+document.getElementById('cloudPasswordLogin').onclick = async ()=>{
+  if(!sb) return;
+  const email = (document.getElementById('cloudEmail').value || '').trim();
+  const password = document.getElementById('cloudPassword').value || '';
+  if(!email || !password){ cloudMsg('请填写邮箱和密码'); return; }
+  cloudMsg('登录中…');
+  const {data, error} = await sb.auth.signInWithPassword({email, password});
+  if(error){ cloudMsg('登录失败：' + cloudAuthMessage(error)); return; }
+  if(data && data.session){ cloudMsg(''); renderCloud(data.session); showToast('已登录：' + email); }
+  else cloudMsg('未能登录，请重试');
+};
+document.getElementById('cloudPasswordSignup').onclick = async ()=>{
+  if(!sb) return;
+  const email = (document.getElementById('cloudEmail').value || '').trim();
+  const password = document.getElementById('cloudPassword').value || '';
+  if(!email || !password){ cloudMsg('请填写邮箱和密码'); return; }
+  if(password.length < 6){ cloudMsg('密码至少 6 位'); return; }
+  cloudMsg('注册中…');
+  const {data, error} = await sb.auth.signUp({email, password});
+  if(error){ cloudMsg('注册失败：' + cloudAuthMessage(error)); return; }
+  if(data && data.session){ cloudMsg(''); renderCloud(data.session); showToast('注册成功，已登录'); }
+  else cloudMsg('注册已提交。若未自动登录：请到邮箱点确认链接；若该邮箱之前用验证码登录过，可能已有账号，请直接尝试密码登录。');
+};
+document.getElementById('cloudPassword').addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter'){ e.preventDefault(); document.getElementById('cloudPasswordLogin').click(); }
+});
 document.getElementById('cloudSignOut').onclick = async ()=>{
   if(!sb) return;
   await sb.auth.signOut();
